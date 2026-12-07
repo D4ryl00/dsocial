@@ -43,7 +43,10 @@ func (s *indexerService) StreamPostReply(ctx context.Context, req *connect.Reque
 			return nil
 		case <-s.ctx.Done():
 			return connect.NewError(connect.CodeUnavailable, errors.New("the indexer is stopping"))
-		case reply := <-replies:
+		case reply, ok := <-replies:
+			if !ok {
+				return connect.NewError(connect.CodeResourceExhausted, errors.New("too slow to read the replies"))
+			}
 			if err := stream.Send(&api_gen.StreamPostReplyResponse{
 				UserReplyAddr: reply.UserReplyAddr,
 				UserPostAddr:  reply.UserPostAddr,
@@ -60,10 +63,54 @@ func (s *indexerService) StreamPostReply(ctx context.Context, req *connect.Reque
 	}
 }
 
-// StreamReport streams the new reports (each subscriber gets all of them).
+// StreamReport streams the reports: those after the request's position if it gives one, then the
+// new ones.
 func (s *indexerService) StreamReport(ctx context.Context, req *connect.Request[api_gen.StreamReportRequest], stream *connect.ServerStream[api_gen.StreamReportResponse]) error {
+	var since *txPosition
+	if req.Msg.SinceHeight != nil {
+		since = &txPosition{height: int(*req.Msg.SinceHeight), index: int(req.Msg.SinceIndex)}
+	}
+	err := s.streamReports(ctx, since, func(r *report) error {
+		return stream.Send(&api_gen.StreamReportResponse{
+			ReporterAddr: r.ReporterAddr,
+			Kind:         r.Kind,
+			UserPostAddr: r.UserPostAddr,
+			ThreadID:     r.ThreadID,
+			PostID:       r.PostID,
+			Reason:       r.Reason,
+			Comment:      r.Comment,
+			BlockHeight:  int64(r.Pos.height),
+			TxIndex:      int64(r.Pos.index),
+		})
+	})
+	if err != nil && connect.CodeOf(err) == connect.CodeUnknown {
+		s.logger.Error("StreamReport returned error", zap.Error(err))
+	}
+	return err
+}
+
+// streamReports sends the reports after since (when not nil), then the new ones, each once. It
+// returns nil when ctx is done.
+func (s *indexerService) streamReports(ctx context.Context, since *txPosition, send func(*report) error) error {
+	// Subscribe before reading the past reports, so that none is missed in between. Those received
+	// twice are skipped thanks to their position.
 	reports, unsubscribe := s.reports.subscribe()
 	defer unsubscribe()
+
+	var last *txPosition
+	if since != nil {
+		ix := s.index.Load()
+		if ix == nil {
+			return connect.NewError(connect.CodeUnavailable, errors.New("the indexer is starting, try again later"))
+		}
+		last = since
+		for _, r := range ix.reportsAfter(*since) {
+			if err := send(r); err != nil {
+				return err
+			}
+			last = &r.Pos
+		}
+	}
 
 	for {
 		select {
@@ -71,17 +118,14 @@ func (s *indexerService) StreamReport(ctx context.Context, req *connect.Request[
 			return nil
 		case <-s.ctx.Done():
 			return connect.NewError(connect.CodeUnavailable, errors.New("the indexer is stopping"))
-		case r := <-reports:
-			if err := stream.Send(&api_gen.StreamReportResponse{
-				ReporterAddr: r.ReporterAddr,
-				Kind:         r.Kind,
-				UserPostAddr: r.UserPostAddr,
-				ThreadID:     r.ThreadID,
-				PostID:       r.PostID,
-				Reason:       r.Reason,
-				Comment:      r.Comment,
-			}); err != nil {
-				s.logger.Error("StreamReport returned error", zap.Error(err))
+		case r, ok := <-reports:
+			if !ok {
+				return connect.NewError(connect.CodeResourceExhausted, errors.New("too slow to read the reports: reconnect from the last one received"))
+			}
+			if last != nil && !r.Pos.after(*last) {
+				continue // Already sent by the replay.
+			}
+			if err := send(r); err != nil {
 				return err
 			}
 		}

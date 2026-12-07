@@ -391,7 +391,11 @@ func (x *StreamPostReplyResponse) GetRecipientAddr() string {
 }
 
 type StreamReportRequest struct {
-	state         protoimpl.MessageState `protogen:"open.v1"`
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// When set, first send every report after (sinceHeight, sinceIndex), then the new ones. When not set, only the new
+	// ones. A client keeps the position of the last report it got and gives it back when it reconnects.
+	SinceHeight   *int64 `protobuf:"varint,1,opt,name=sinceHeight,proto3,oneof" json:"sinceHeight,omitempty"`
+	SinceIndex    int64  `protobuf:"varint,2,opt,name=sinceIndex,proto3" json:"sinceIndex,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -426,6 +430,20 @@ func (*StreamReportRequest) Descriptor() ([]byte, []int) {
 	return file_indexerservice_proto_rawDescGZIP(), []int{5}
 }
 
+func (x *StreamReportRequest) GetSinceHeight() int64 {
+	if x != nil && x.SinceHeight != nil {
+		return *x.SinceHeight
+	}
+	return 0
+}
+
+func (x *StreamReportRequest) GetSinceIndex() int64 {
+	if x != nil {
+		return x.SinceIndex
+	}
+	return 0
+}
+
 type StreamReportResponse struct {
 	state        protoimpl.MessageState `protogen:"open.v1"`
 	ReporterAddr string                 `protobuf:"bytes,1,opt,name=reporterAddr,proto3" json:"reporterAddr,omitempty"`
@@ -434,10 +452,13 @@ type StreamReportResponse struct {
 	// The reported post's user posts, or the reported account.
 	UserPostAddr string `protobuf:"bytes,3,opt,name=userPostAddr,proto3" json:"userPostAddr,omitempty"`
 	// The reported post, as in ReportPost (postID == threadID for a thread). Empty for an account.
-	ThreadID      string `protobuf:"bytes,4,opt,name=threadID,proto3" json:"threadID,omitempty"`
-	PostID        string `protobuf:"bytes,5,opt,name=postID,proto3" json:"postID,omitempty"`
-	Reason        string `protobuf:"bytes,6,opt,name=reason,proto3" json:"reason,omitempty"`
-	Comment       string `protobuf:"bytes,7,opt,name=comment,proto3" json:"comment,omitempty"`
+	ThreadID string `protobuf:"bytes,4,opt,name=threadID,proto3" json:"threadID,omitempty"`
+	PostID   string `protobuf:"bytes,5,opt,name=postID,proto3" json:"postID,omitempty"`
+	Reason   string `protobuf:"bytes,6,opt,name=reason,proto3" json:"reason,omitempty"`
+	Comment  string `protobuf:"bytes,7,opt,name=comment,proto3" json:"comment,omitempty"`
+	// The report's transaction: block height, and index in the block.
+	BlockHeight   int64 `protobuf:"varint,8,opt,name=blockHeight,proto3" json:"blockHeight,omitempty"`
+	TxIndex       int64 `protobuf:"varint,9,opt,name=txIndex,proto3" json:"txIndex,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -519,6 +540,20 @@ func (x *StreamReportResponse) GetComment() string {
 		return x.Comment
 	}
 	return ""
+}
+
+func (x *StreamReportResponse) GetBlockHeight() int64 {
+	if x != nil {
+		return x.BlockHeight
+	}
+	return 0
+}
+
+func (x *StreamReportResponse) GetTxIndex() int64 {
+	if x != nil {
+		return x.TxIndex
+	}
+	return 0
 }
 
 type HelloRequest struct {
@@ -766,8 +801,13 @@ const file_indexerservice_proto_rawDesc = "" +
 	"\x06postID\x18\x04 \x01(\tR\x06postID\x12\x18\n" +
 	"\amessage\x18\x05 \x01(\tR\amessage\x12\x1c\n" +
 	"\tnewPostID\x18\x06 \x01(\tR\tnewPostID\x12$\n" +
-	"\rrecipientAddr\x18\a \x01(\tR\rrecipientAddr\"\x15\n" +
-	"\x13StreamReportRequest\"\xd8\x01\n" +
+	"\rrecipientAddr\x18\a \x01(\tR\rrecipientAddr\"l\n" +
+	"\x13StreamReportRequest\x12%\n" +
+	"\vsinceHeight\x18\x01 \x01(\x03H\x00R\vsinceHeight\x88\x01\x01\x12\x1e\n" +
+	"\n" +
+	"sinceIndex\x18\x02 \x01(\x03R\n" +
+	"sinceIndexB\x0e\n" +
+	"\f_sinceHeight\"\x94\x02\n" +
 	"\x14StreamReportResponse\x12\"\n" +
 	"\freporterAddr\x18\x01 \x01(\tR\freporterAddr\x12\x12\n" +
 	"\x04kind\x18\x02 \x01(\tR\x04kind\x12\"\n" +
@@ -775,7 +815,9 @@ const file_indexerservice_proto_rawDesc = "" +
 	"\bthreadID\x18\x04 \x01(\tR\bthreadID\x12\x16\n" +
 	"\x06postID\x18\x05 \x01(\tR\x06postID\x12\x16\n" +
 	"\x06reason\x18\x06 \x01(\tR\x06reason\x12\x18\n" +
-	"\acomment\x18\a \x01(\tR\acomment\"\"\n" +
+	"\acomment\x18\a \x01(\tR\acomment\x12 \n" +
+	"\vblockHeight\x18\b \x01(\x03R\vblockHeight\x12\x18\n" +
+	"\atxIndex\x18\t \x01(\x03R\atxIndex\"\"\n" +
 	"\fHelloRequest\x12\x12\n" +
 	"\x04name\x18\x01 \x01(\tR\x04name\"+\n" +
 	"\rHelloResponse\x12\x1a\n" +
@@ -859,6 +901,7 @@ func file_indexerservice_proto_init() {
 	if File_indexerservice_proto != nil {
 		return
 	}
+	file_indexerservice_proto_msgTypes[5].OneofWrappers = []any{}
 	type x struct{}
 	out := protoimpl.TypeBuilder{
 		File: protoimpl.DescBuilder{

@@ -241,3 +241,27 @@ func TestReportWithMissingArgsIsAnError(t *testing.T) {
 		}
 	}
 }
+
+func TestReportsAfter(t *testing.T) {
+	ix := newIndex(testRealm)
+	for _, pos := range []txPosition{{5, 0}, {5, 1}, {7, 0}} {
+		mustApply(t, ix, call{Func: "ReportAccount", Caller: alice, Args: []string{bob, "spam", ""}, Pos: pos})
+	}
+	positions := func(rs []*report) []txPosition {
+		var out []txPosition
+		for _, r := range rs {
+			out = append(out, r.Pos)
+		}
+		return out
+	}
+
+	if got := positions(ix.reportsAfter(txPosition{5, 0})); len(got) != 2 || got[0] != (txPosition{5, 1}) || got[1] != (txPosition{7, 0}) {
+		t.Errorf("reportsAfter({5 0}) = %v, want [{5 1} {7 0}]", got)
+	}
+	if got := ix.reportsAfter(txPosition{}); len(got) != 3 {
+		t.Errorf("reportsAfter({}) = %d reports, want 3", len(got))
+	}
+	if got := ix.reportsAfter(txPosition{7, 0}); len(got) != 0 {
+		t.Errorf("reportsAfter({7 0}) = %v, want none", positions(got))
+	}
+}

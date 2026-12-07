@@ -19,10 +19,10 @@ func TestApplyTxIgnoresOtherRealms(t *testing.T) {
 	}
 	none := CallInfoResponseTransactionResponse{Data: "\n\n"}
 
-	s.applyTx(ix, callIn(testRealm, "Follow", bob), CallInfoResponseTransactionResponse{Data: postID("1")}, false)
+	s.applyTx(ix, txPosition{}, callIn(testRealm, "Follow", bob), CallInfoResponseTransactionResponse{Data: postID("1")}, false)
 	// Another realm's Unfollow, and a message the tx-indexer can't decode.
-	s.applyTx(ix, callIn("gno.land/r/someone/social", "Unfollow", bob), none, false)
-	s.applyTx(ix, []CallInfoMessagesTransactionMessage{{Value: &CallInfoMessagesTransactionMessageValueUnexpectedMessage{}}}, none, false)
+	s.applyTx(ix, txPosition{}, callIn("gno.land/r/someone/social", "Unfollow", bob), none, false)
+	s.applyTx(ix, txPosition{}, []CallInfoMessagesTransactionMessage{{Value: &CallInfoMessagesTransactionMessageValueUnexpectedMessage{}}}, none, false)
 
 	mustApply(t, ix, call{Func: "PostMessage", Caller: bob, Data: postID("2")})
 	if got := homeIDs(t, ix, alice); !equalIDs(got, []uint64{2}) {
@@ -42,8 +42,8 @@ func TestApplyTxPublishesOnlyNewReports(t *testing.T) {
 		}}
 	}
 	none := CallInfoResponseTransactionResponse{Data: "\n\n"}
-	s.applyTx(ix, report("spam"), none, false)
-	s.applyTx(ix, report("hate"), none, true)
+	s.applyTx(ix, txPosition{}, report("spam"), none, false)
+	s.applyTx(ix, txPosition{}, report("hate"), none, true)
 
 	select {
 	case r := <-reports:

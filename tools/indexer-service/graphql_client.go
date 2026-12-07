@@ -120,7 +120,7 @@ func (s *indexerService) sync(ctx context.Context) error {
 		}
 		last = pos
 		s.lastSeen = pos
-		s.applyTx(ix, tx.Messages, tx.Response, true)
+		s.applyTx(ix, pos, tx.Messages, tx.Response, true)
 	}
 
 	for {
@@ -140,7 +140,7 @@ func (s *indexerService) sync(ctx context.Context) error {
 			for _, tx := range txs {
 				pos := txPosition{tx.Block_height, tx.Index}
 				isNew := previouslySeen != (txPosition{}) && pos.after(previouslySeen)
-				s.applyTx(ix, tx.Messages, tx.Response, isNew)
+				s.applyTx(ix, pos, tx.Messages, tx.Response, isNew)
 				last = pos
 			}
 			s.lastSeen = last
@@ -186,7 +186,7 @@ func (s *indexerService) sync(ctx context.Context) error {
 	}
 }
 
-func (s *indexerService) applyTx(ix *index, messages []CallInfoMessagesTransactionMessage, response CallInfoResponseTransactionResponse, isNew bool) {
+func (s *indexerService) applyTx(ix *index, pos txPosition, messages []CallInfoMessagesTransactionMessage, response CallInfoResponseTransactionResponse, isNew bool) {
 	for _, m := range messages {
 		msgCall, ok := m.Value.(*CallInfoMessagesTransactionMessageValueMsgCall)
 		// The tx-indexer's pkg_path filter also lets other transactions through (e.g. those with a
@@ -194,7 +194,7 @@ func (s *indexerService) applyTx(ix *index, messages []CallInfoMessagesTransacti
 		if !ok || msgCall.Pkg_path != s.realm {
 			continue
 		}
-		out, err := ix.apply(call{Func: msgCall.Func, Caller: msgCall.Caller, Args: msgCall.Args, Data: response.Data})
+		out, err := ix.apply(call{Func: msgCall.Func, Caller: msgCall.Caller, Args: msgCall.Args, Data: response.Data, Pos: pos})
 		if err != nil {
 			s.logger.Error("cannot index the call", zap.String("func", msgCall.Func), zap.Error(err))
 			continue

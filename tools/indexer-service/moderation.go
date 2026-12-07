@@ -118,6 +118,7 @@ type report struct {
 	PostID       string // empty for an account
 	Reason       string
 	Comment      string
+	Pos          txPosition // the report's transaction
 }
 
 // parseReport returns the report of a ReportPost(userPostsAddr, threadid, postid, reason, comment)

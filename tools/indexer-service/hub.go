@@ -6,7 +6,7 @@ import (
 	"go.uber.org/zap"
 )
 
-// How many items a subscriber may lag behind before it misses some.
+// How many items a subscriber may lag behind before it is cut off.
 const subscriberBuffer = 100
 
 // hub sends each new item of a stream (replies, reports) to every subscriber.
@@ -36,7 +36,8 @@ func (h *hub[T]) subscribe() (<-chan T, func()) {
 	}
 }
 
-// publish never blocks: a subscriber which is too slow misses the item.
+// publish never blocks. A subscriber which is too slow is cut off: it is unsubscribed and its
+// channel closed, so that it knows it missed items (rather than missing them silently).
 func (h *hub[T]) publish(v T) {
 	h.mu.Lock()
 	defer h.mu.Unlock()
@@ -44,7 +45,9 @@ func (h *hub[T]) publish(v T) {
 		select {
 		case ch <- v:
 		default:
-			h.logger.Error("a subscriber is too slow, dropping an item", zap.String("stream", h.stream))
+			h.logger.Error("a subscriber is too slow, cutting it off", zap.String("stream", h.stream))
+			delete(h.subscribers, ch)
+			close(ch)
 		}
 	}
 }

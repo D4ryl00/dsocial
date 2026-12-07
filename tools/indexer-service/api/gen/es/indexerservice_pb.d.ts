@@ -142,6 +142,18 @@ export declare const StreamPostReplyResponseSchema: GenMessage<StreamPostReplyRe
  * @generated from message land.gno.dsocial.indexerservice.v1.StreamReportRequest
  */
 export declare type StreamReportRequest = Message<"land.gno.dsocial.indexerservice.v1.StreamReportRequest"> & {
+  /**
+   * When set, first send every report after (sinceHeight, sinceIndex), then the new ones. When not set, only the new
+   * ones. A client keeps the position of the last report it got and gives it back when it reconnects.
+   *
+   * @generated from field: optional int64 sinceHeight = 1;
+   */
+  sinceHeight?: bigint;
+
+  /**
+   * @generated from field: int64 sinceIndex = 2;
+   */
+  sinceIndex: bigint;
 };
 
 /**
@@ -194,6 +206,18 @@ export declare type StreamReportResponse = Message<"land.gno.dsocial.indexerserv
    * @generated from field: string comment = 7;
    */
   comment: string;
+
+  /**
+   * The report's transaction: block height, and index in the block.
+   *
+   * @generated from field: int64 blockHeight = 8;
+   */
+  blockHeight: bigint;
+
+  /**
+   * @generated from field: int64 txIndex = 9;
+   */
+  txIndex: bigint;
 };
 
 /**
@@ -382,7 +406,9 @@ export declare const IndexerService: GenService<{
     output: typeof StreamPostReplyResponseSchema;
   },
   /**
-   * StreamReport returns a stream of the new reports (ReportPost and ReportAccount calls).
+   * StreamReport returns a stream of the reports (ReportPost and ReportAccount calls): the new ones, after those since a
+   * position when the request gives one. A client too slow to read is cut off (ResourceExhausted): it reconnects with
+   * its last position.
    *
    * @generated from rpc land.gno.dsocial.indexerservice.v1.IndexerService.StreamReport
    */

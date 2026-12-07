@@ -15,6 +15,8 @@ type call struct {
 	Args   []string
 	// The realm function's result, e.g. "(1 gno.land/r/nym-berty000/social.PostID)\n\n".
 	Data string
+	// The call's transaction.
+	Pos txPosition
 }
 
 type UserAndPostID struct {
@@ -57,6 +59,7 @@ type index struct {
 	// Content keys (see contentKey) and accounts hidden by the moderators.
 	hiddenContent  map[string]bool
 	hiddenAccounts map[string]bool
+	reports        []*report // every report, in chain order
 }
 
 // newIndex returns an empty index of the calls to the realm at the path realm.
@@ -166,7 +169,12 @@ func (ix *index) apply(c call) (effect, error) {
 
 	case "ReportPost", "ReportAccount":
 		r, err := parseReport(c)
-		return effect{report: r}, err
+		if err != nil {
+			return effect{}, err
+		}
+		r.Pos = c.Pos
+		ix.reports = append(ix.reports, r)
+		return effect{report: r}, nil
 
 	default:
 		_, err := ix.applyModeration(c)
@@ -207,4 +215,18 @@ func (ix *index) parsePostID(response string) (uint64, error) {
 		return 0, errors.New("expected a PostID: " + response)
 	}
 	return strconv.ParseUint(response[1:len(response)-len(ix.postIDSuffix)], 10, 64)
+}
+
+// reportsAfter returns a copy of the reports after the position p, in chain order.
+func (ix *index) reportsAfter(p txPosition) []*report {
+	ix.mu.RLock()
+	defer ix.mu.RUnlock()
+
+	var out []*report
+	for _, r := range ix.reports {
+		if r.Pos.after(p) {
+			out = append(out, r)
+		}
+	}
+	return out
 }

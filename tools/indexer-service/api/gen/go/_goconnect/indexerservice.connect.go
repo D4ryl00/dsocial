@@ -65,7 +65,9 @@ type IndexerServiceClient interface {
 	GetHomePosts(context.Context, *connect.Request[_go.GetHomePostsRequest]) (*connect.Response[_go.GetHomePostsResponse], error)
 	// StreamPostReply returns a stream of PostReply functions that are called in the blockchain
 	StreamPostReply(context.Context, *connect.Request[_go.StreamPostReplyRequest]) (*connect.ServerStreamForClient[_go.StreamPostReplyResponse], error)
-	// StreamReport returns a stream of the new reports (ReportPost and ReportAccount calls).
+	// StreamReport returns a stream of the reports (ReportPost and ReportAccount calls): the new ones, after those since a
+	// position when the request gives one. A client too slow to read is cut off (ResourceExhausted): it reconnects with
+	// its last position.
 	StreamReport(context.Context, *connect.Request[_go.StreamReportRequest]) (*connect.ServerStreamForClient[_go.StreamReportResponse], error)
 	// Hello is for debug purposes
 	Hello(context.Context, *connect.Request[_go.HelloRequest]) (*connect.Response[_go.HelloResponse], error)
@@ -157,7 +159,9 @@ type IndexerServiceHandler interface {
 	GetHomePosts(context.Context, *connect.Request[_go.GetHomePostsRequest]) (*connect.Response[_go.GetHomePostsResponse], error)
 	// StreamPostReply returns a stream of PostReply functions that are called in the blockchain
 	StreamPostReply(context.Context, *connect.Request[_go.StreamPostReplyRequest], *connect.ServerStream[_go.StreamPostReplyResponse]) error
-	// StreamReport returns a stream of the new reports (ReportPost and ReportAccount calls).
+	// StreamReport returns a stream of the reports (ReportPost and ReportAccount calls): the new ones, after those since a
+	// position when the request gives one. A client too slow to read is cut off (ResourceExhausted): it reconnects with
+	// its last position.
 	StreamReport(context.Context, *connect.Request[_go.StreamReportRequest], *connect.ServerStream[_go.StreamReportResponse]) error
 	// Hello is for debug purposes
 	Hello(context.Context, *connect.Request[_go.HelloRequest]) (*connect.Response[_go.HelloResponse], error)

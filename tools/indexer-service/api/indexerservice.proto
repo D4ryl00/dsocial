@@ -10,7 +10,9 @@ service IndexerService {
   rpc GetHomePosts(GetHomePostsRequest) returns (GetHomePostsResponse);
   // StreamPostReply returns a stream of PostReply functions that are called in the blockchain
   rpc StreamPostReply(StreamPostReplyRequest) returns (stream StreamPostReplyResponse);
-  // StreamReport returns a stream of the new reports (ReportPost and ReportAccount calls).
+  // StreamReport returns a stream of the reports (ReportPost and ReportAccount calls): the new ones, after those since a
+  // position when the request gives one. A client too slow to read is cut off (ResourceExhausted): it reconnects with
+  // its last position.
   rpc StreamReport(StreamReportRequest) returns (stream StreamReportResponse);
   // Hello is for debug purposes
   rpc Hello(HelloRequest) returns (HelloResponse);
@@ -47,7 +49,12 @@ message StreamPostReplyResponse {
   string recipientAddr = 7 [json_name = "recipientAddr"];
 }
 
-message StreamReportRequest {}
+message StreamReportRequest {
+  // When set, first send every report after (sinceHeight, sinceIndex), then the new ones. When not set, only the new
+  // ones. A client keeps the position of the last report it got and gives it back when it reconnects.
+  optional int64 sinceHeight = 1 [json_name = "sinceHeight"];
+  int64 sinceIndex = 2 [json_name = "sinceIndex"];
+}
 
 message StreamReportResponse {
   string reporterAddr = 1 [json_name = "reporterAddr"];
@@ -60,6 +67,9 @@ message StreamReportResponse {
   string postID = 5 [json_name = "postID"];
   string reason = 6 [json_name = "reason"];
   string comment = 7 [json_name = "comment"];
+  // The report's transaction: block height, and index in the block.
+  int64 blockHeight = 8 [json_name = "blockHeight"];
+  int64 txIndex = 9 [json_name = "txIndex"];
 }
 
 message HelloRequest {
