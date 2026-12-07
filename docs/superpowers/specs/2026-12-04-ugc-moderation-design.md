@@ -266,9 +266,9 @@ review notes (App Store and TestFlight) point to the "…" menu and the profile 
 
 - **Indexer**: follow the new calls that change the follow graph (a block removes follows) so the home feed stays
   right; skip hidden posts when it can (the realm filters them at load anyway); expose a stream of new reports.
-- **Notification service**: subscribe to the report stream and push "New report" to the authority's member
-  addresses that registered a device (where it gets the member list, realm read or configuration, is the builder's
-  call). It must not notify a blocker of anything from an account they blocked.
+- **Reports**: a bot of the team's (e.g. Discord) subscribes to the indexer's report stream; it is built outside
+  this design, and the notification service does not push reports (D8a, 2026-12-07).
+- **Notification service**: it must not notify a blocker of anything from an account they blocked.
 - Both must run for onyx-1 (§11), which the home feed needs anyway.
 
 ## 10. Testing
