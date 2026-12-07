@@ -30,7 +30,9 @@ func TestApplyTxIgnoresOtherRealms(t *testing.T) {
 	}
 }
 
-func TestApplyTxPublishesOnlyNewReports(t *testing.T) {
+// applyTx does not publish: sync publishes once the index holding the effects is visible, so that a
+// client which reads the index on receiving an effect finds it there.
+func TestApplyTxReturnsOnlyNewEffectsWithoutPublishing(t *testing.T) {
 	s := &indexerService{logger: zap.NewNop(), realm: testRealm, replies: newHub[*postReply](zap.NewNop(), "StreamPostReply"), reports: newHub[*report](zap.NewNop(), "StreamReport")}
 	ix := newIndex(testRealm)
 	reports, unsubscribe := s.reports.subscribe()
@@ -42,20 +44,26 @@ func TestApplyTxPublishesOnlyNewReports(t *testing.T) {
 		}}
 	}
 	none := CallInfoResponseTransactionResponse{Data: "\n\n"}
-	s.applyTx(ix, txPosition{}, report("spam"), none, false)
-	s.applyTx(ix, txPosition{}, report("hate"), none, true)
-
-	select {
-	case r := <-reports:
-		if r.Reason != "hate" {
-			t.Errorf("got the report %+v, want the new one (hate)", r)
-		}
-	default:
-		t.Fatal("the new report was not published")
+	if got := s.applyTx(ix, txPosition{1, 0}, report("spam"), none, false); len(got) != 0 {
+		t.Errorf("effects of an old transaction = %+v, want none", got)
+	}
+	got := s.applyTx(ix, txPosition{2, 0}, report("hate"), none, true)
+	if len(got) != 1 || got[0].report == nil || got[0].report.Reason != "hate" {
+		t.Errorf("effects of a new transaction = %+v, want the hate report", got)
 	}
 	select {
 	case r := <-reports:
-		t.Errorf("got a second report: %+v", r)
+		t.Errorf("applyTx published %+v", r)
 	default:
+	}
+
+	s.publish(got)
+	select {
+	case r := <-reports:
+		if r.Reason != "hate" {
+			t.Errorf("published %+v, want the hate report", r)
+		}
+	default:
+		t.Error("publish did not publish the report")
 	}
 }
