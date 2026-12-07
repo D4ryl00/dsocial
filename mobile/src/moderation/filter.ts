@@ -1,0 +1,71 @@
+/** What a viewer sees: pure rules that hide posts from their blocks, muted words and reports. */
+
+export type Viewer = {
+  blocks: readonly string[];
+  muted: readonly string[];
+  reported: readonly string[];
+};
+
+export const EMPTY_VIEWER: Viewer = { blocks: [], muted: [], reported: [] };
+
+export type FilterablePost = {
+  creator: string;
+  post: string;
+  user_posts_addr: string;
+  thread_id: number;
+  id: string | number;
+  hidden?: boolean;
+  repost_parent?: FilterablePost;
+};
+
+const WORD_CHAR = "\\p{L}\\p{M}\\p{N}_";
+
+const compiled = new WeakMap<readonly string[], RegExp[]>();
+
+function compile(words: readonly string[]): RegExp[] {
+  let res = compiled.get(words);
+  if (!res) {
+    res = words
+      .filter((w) => w.length > 0)
+      .map(
+        (w) =>
+          new RegExp(
+            `(?<![${WORD_CHAR}])${w.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}(?![${WORD_CHAR}])`,
+            "iu",
+          ),
+      );
+    compiled.set(words, res);
+  }
+  return res;
+}
+
+/** True when `text` contains one of `words` as a whole word or phrase, in any case. */
+export function containsMutedWord(text: string, words: readonly string[]): boolean {
+  if (words.length === 0) return false;
+  return compile(words).some((re) => re.test(text));
+}
+
+export function contentKey(p: { user_posts_addr: string; thread_id: number; id: string | number }): string {
+  return `content:${p.user_posts_addr}/${p.thread_id}/${p.id}`;
+}
+
+export function accountKey(bech32: string): string {
+  return `account:${bech32}`;
+}
+
+export function isVisibleTo(post: FilterablePost, viewer: Viewer): boolean {
+  // A hidden stub keeps its line in the thread.
+  if (post.hidden) return true;
+  if (viewer.blocks.includes(post.creator)) return false;
+  if (viewer.reported.includes(contentKey(post))) return false;
+  if (containsMutedWord(post.post, viewer.muted)) return false;
+  if (post.repost_parent && !isVisibleTo(post.repost_parent, viewer)) return false;
+  return true;
+}
+
+/** The realm answers `{}` for a hidden thread and a stub with `hidden: true` for a hidden post. */
+export function isHiddenPostJson(json: unknown): boolean {
+  if (json === null || json === undefined || typeof json !== "object") return true;
+  const o = json as Record<string, unknown>;
+  return Object.keys(o).length === 0 || o.hidden === true;
+}
