@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { useLocalSearchParams, useNavigation, useRouter } from "expo-router";
 import { ActivityIndicator, FlatList, KeyboardAvoidingView, Platform, StyleSheet, View } from "react-native";
 import {
@@ -7,10 +7,12 @@ import {
   selectAccount,
   selectIsGuest,
   selectPostToReply,
+  selectViewer,
   setPostToReply,
   useAppDispatch,
   useAppSelector,
 } from "@gno/redux";
+import { isVisibleTo } from "@gno/moderation/filter";
 import { isRoutePost, postRoute } from "@gno/utils/post-route";
 import Alert from "@gno/components/alert";
 import { describeCaught } from "@gno/utils/describe-error";
@@ -38,6 +40,9 @@ function Page() {
   const [error, setError] = useState<string | undefined>(undefined);
   const [loading, setLoading] = useState(false);
   const [thread, setThread] = useState<Post[]>([]);
+  const viewer = useAppSelector(selectViewer);
+  // Hidden stubs stay (isVisibleTo keeps them): the thread shows "Hidden by moderation".
+  const replies = useMemo(() => thread.filter((p) => isVisibleTo(p, viewer)), [thread, viewer]);
 
   // The opened post is one global: keep this screen's own when a reply opened above it takes the global.
   const opened = useAppSelector(selectPostToReply);
@@ -162,7 +167,7 @@ function Page() {
       <KeyboardAvoidingView style={styles.screen} behavior={Platform.OS === "ios" ? "padding" : "height"}>
         <FlatList
           style={styles.screen}
-          data={loading ? [] : thread}
+          data={loading ? [] : replies}
           keyExtractor={(item) => `${item.id}`}
           keyboardShouldPersistTaps="handled"
           // Without the reply field (guest), keep the last reply above the home indicator.

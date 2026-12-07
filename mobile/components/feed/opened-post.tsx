@@ -11,7 +11,8 @@ import PostContentLabel from "./post-content-label";
 import GnodLabel from "./gnod-label";
 import RepostButton from "./repost-button";
 import { QuotedPost, usePostNavigation } from "./post-card";
-import { selectIsGuest, useAppSelector } from "@gno/redux";
+import { selectIsGuest, selectViewer, useAppSelector } from "@gno/redux";
+import { contentKey } from "@gno/moderation/filter";
 import { GuideTarget } from "@gno/components/demo/guide-target";
 import { openedPostTarget } from "@gno/demo/guide/targets";
 
@@ -27,6 +28,7 @@ type Props = {
 export function OpenedPost({ post, onGnod, onPressRepost, onPressReply }: Props) {
   const { openAccount, openHashtag } = usePostNavigation();
   const guest = useAppSelector(selectIsGuest);
+  const reported = useAppSelector(selectViewer).reported.includes(contentKey(post));
   const quoteHidden = !!post.repost_parent?.hidden;
   const gnods = (post.repost_parent ? post.repost_parent.n_gnods : post.n_gnods) ?? 0;
   const content = (
@@ -52,7 +54,14 @@ export function OpenedPost({ post, onGnod, onPressRepost, onPressReply }: Props)
       {hashtagTarget ? <GuideTarget id={hashtagTarget}>{content}</GuideTarget> : content}
       {post.repost_parent ? <QuotedPost post={post.repost_parent} /> : null}
 
-      <Text style={styles.meta}>{format(new Date(post.date), "HH:mm · MMM d, yyyy")}</Text>
+      <View style={styles.dateRow}>
+        <Text style={styles.meta}>{format(new Date(post.date), "HH:mm · MMM d, yyyy")}</Text>
+        {reported ? (
+          <View style={styles.pill}>
+            <Text style={styles.pillText}>Reported</Text>
+          </View>
+        ) : null}
+      </View>
 
       <View style={styles.counts}>
         <Text style={styles.countText}>
@@ -102,6 +111,21 @@ const styles = StyleSheet.create({
     color: theme.colors.text,
   },
   meta: {
+    ...theme.type.meta,
+    color: theme.colors.textMuted,
+  },
+  dateRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 8,
+  },
+  pill: {
+    paddingHorizontal: 8,
+    paddingVertical: 2,
+    borderRadius: 999,
+    backgroundColor: theme.colors.fill,
+  },
+  pillText: {
     ...theme.type.meta,
     color: theme.colors.textMuted,
   },

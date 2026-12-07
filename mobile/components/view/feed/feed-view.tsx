@@ -1,9 +1,10 @@
-import React, { RefObject, useCallback, useEffect, useRef, useState } from "react";
+import React, { RefObject, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { ActivityIndicator, FlatList, StyleSheet, View, RefreshControl } from "react-native";
 import { useFocusEffect } from "expo-router";
 import { useFeed } from "@gno/hooks/use-feed";
 import Alert from "@gno/components/alert";
-import { reportFeedback, useAppDispatch } from "@gno/redux";
+import { reportFeedback, selectViewer, useAppDispatch, useAppSelector } from "@gno/redux";
+import { isVisibleTo } from "@gno/moderation/filter";
 import { describeCaught } from "@gno/utils/describe-error";
 import { newerRange, newestRange, olderRange, postKey, withoutDuplicates, type Range } from "@gno/utils/feed-pages";
 import { Post } from "@gno/types";
@@ -33,6 +34,8 @@ type Props = {
 };
 
 const PAGE_SIZE = 9;
+// Pages fetched in a row when everything a page brought is hidden (see `loadOlderUntilVisible`).
+const MAX_HIDDEN_PAGES = 5;
 
 /**
  * A feed, newest first, loaded a page at a time as it scrolls. Coming back to the screen adds the posts made since, on
@@ -43,10 +46,15 @@ export default function FeedView({ onPress, onGnod, bech32 = "", hashtag = "", t
   // In demo mode, the cards the guide points at.
   const world = useDemo((s) => s.world);
   const dispatch = useAppDispatch();
+  // The posts hidden for this viewer (blocks, muted words, reports) stay in `loaded`, out of the list.
+  const viewer = useAppSelector(selectViewer);
+  const viewerRef = useRef(viewer);
+  viewerRef.current = viewer;
   const ownRef = useRef<FlatList<Post>>(null);
   const ref = listRef ?? ownRef;
 
   const [data, setData] = useState<Post[]>([]);
+  const visible = useMemo(() => data.filter((p) => isVisibleTo(p, viewer)), [data, viewer]);
   const [error, setError] = useState<string | undefined>(undefined);
   const [loading, setLoading] = useState<"first" | "older" | undefined>(undefined);
   const [refreshing, setRefreshing] = useState(false);
@@ -95,6 +103,7 @@ export default function FeedView({ onPress, onGnod, bech32 = "", hashtag = "", t
     const range = newestRange(await count(), PAGE_SIZE);
     const page = await fetchRange(range);
     show({ feed: feedId, top: range.end, bottom: range.start, posts: page.data });
+    await loadOlderUntilVisible(0);
   };
 
   const loadNewer = async () => {
@@ -114,6 +123,27 @@ export default function FeedView({ onPress, onGnod, bech32 = "", hashtag = "", t
     if (!range) return;
     const page = await fetchRange(range);
     show({ ...current, bottom: range.start, posts: [...current.posts, ...page.data] });
+  };
+
+  const onEndReachedLoad = async () => {
+    const before = loaded.current?.posts.length ?? 0;
+    await loadOlder();
+    await loadOlderUntilVisible(before);
+  };
+
+  /**
+   * After a page, while the posts it added are all hidden and older pages remain, fetch the next one: a list left
+   * empty or short would never reach its end, so `onEndReached` would not fire again. Bounded by MAX_HIDDEN_PAGES.
+   */
+  const loadOlderUntilVisible = async (before: number) => {
+    for (let i = 0; i < MAX_HIDDEN_PAGES; i++) {
+      const current = loaded.current;
+      if (!current || current.feed !== feedId || current.bottom <= 0) return;
+      const added = current.posts.slice(before);
+      if (added.length === 0 || added.some((p) => isVisibleTo(p, viewerRef.current))) return;
+      before = current.posts.length;
+      await loadOlder();
+    }
   };
 
   const reloadShown = async () => {
@@ -155,7 +185,7 @@ export default function FeedView({ onPress, onGnod, bech32 = "", hashtag = "", t
     const current = loaded.current;
     if (loading || !current || current.bottom <= 0) return;
     setLoading("older");
-    run(loadOlder).then(() => setLoading(undefined));
+    run(onEndReachedLoad).then(() => setLoading(undefined));
   };
 
   if (error && data.length === 0) {
@@ -180,7 +210,7 @@ export default function FeedView({ onPress, onGnod, bech32 = "", hashtag = "", t
     <FlatList
       ref={ref}
       scrollToOverflowEnabled
-      data={data}
+      data={visible}
       refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} />}
       ListFooterComponent={
         loading === "older" ? (
