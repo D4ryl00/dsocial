@@ -45,8 +45,9 @@ type index struct {
 	postIDSuffix string
 
 	mu        sync.RWMutex
-	userPosts map[string]*UserPosts // user's address -> *UserPosts
-	authors   map[uint64]string     // post ID (a global counter in the realm) -> author's address
+	userPosts map[string]*UserPosts      // user's address -> *UserPosts
+	authors   map[uint64]string          // post ID (a global counter in the realm) -> author's address
+	blocks    map[string]map[string]bool // blocker's address -> the addresses they block
 }
 
 // newIndex returns an empty index of the calls to the realm at the path realm.
@@ -55,6 +56,7 @@ func newIndex(realm string) *index {
 		postIDSuffix: " " + realm + ".PostID)",
 		userPosts:    make(map[string]*UserPosts),
 		authors:      make(map[uint64]string),
+		blocks:       make(map[string]map[string]bool),
 	}
 }
 
@@ -134,6 +136,11 @@ func (ix *index) apply(c call) (*postReply, error) {
 				recipient = author
 			}
 		}
+		// The realm refuses a reply to a post whose author blocks the caller: guard the
+		// notification anyway.
+		if ix.isBlocked(recipient, c.Caller) {
+			return nil, nil
+		}
 
 		return &postReply{
 			UserReplyAddr: c.Caller,
@@ -144,9 +151,11 @@ func (ix *index) apply(c call) (*postReply, error) {
 			NewPostID:     strconv.FormatUint(newPostID, 10),
 			RecipientAddr: recipient,
 		}, nil
-	}
 
-	return nil, nil
+	default:
+		_, err := ix.applyModeration(c)
+		return nil, err
+	}
 }
 
 // homePosts returns the number of home posts of userAddr and a copy of those in [start, end).
