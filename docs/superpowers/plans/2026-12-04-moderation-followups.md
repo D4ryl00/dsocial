@@ -1,4 +1,4 @@
-# Moderation — follow-ups after plans 1 (library and realm) and 2 (indexer)
+# Moderation — follow-ups after plans 1 (library and realm), 2 (indexer) and 3 (app)
 
 Plan 1 finished on 2026-12-04 and plan 2 (`2026-12-07-moderation-indexer.md`) on 2026-12-07, both on branch `feat/moderation`. What later plans must know, and what was knowingly left for later.
 
@@ -16,6 +16,26 @@ Plan 1 finished on 2026-12-04 and plan 2 (`2026-12-07-moderation-indexer.md`) on
 - After a chain reset (local or Berty gnodev only; onyx-1 is not reset), start again without a position: a saved one may be above every new report.
 - Checked end to end on a local gnodev on 2026-12-07 with `buf curl` (live report, replay from a position).
 
+## Done in plan 3 (app)
+
+Plan 3 (`2026-12-07-moderation-app.md`) finished on 2026-12-07 on branch `feat/moderation`: terms, report, block, mute, hidden content and ban in the app and in demo mode, and onyx-1 only in release builds (`extra.releaseNetworks`, set by `MY_ENVIRONMENT=production`: the `preview`, `local-production` and `production` profiles). The `latest-testnet` preset became `onyx` (`onyx-1`, no indexer or notification service yet). CI now runs `npm test` in `mobile/`.
+
+## Manual checks still to run (plan 3)
+
+The simulator and device checks were skipped while building (no end-to-end pass yet). Run them on a local gnodev (see the local e2e setup), iOS simulator and the Android device, with a fresh account.
+
+- [ ] Task 5, step 4: hide a reply with `gnokey maketx call ... HidePost ...`: its thread shows "Hidden by moderation". Hide a thread: it leaves the home feed and the profile, nothing crashes.
+- [ ] Task 6, step 8 (account that has not accepted): gnod opens the terms sheet; Cancel opens no wallet; Accept signs `AcceptTerms`, then `AddReaction`. After `SetTerms` with new text through `gnokey` as the admin, the sheet shows the new text and `AcceptTerms` succeeds with the new hash.
+- [ ] Task 7, step 5: the terms banner shows; dismissed, it stays hidden after a kill and relaunch; `SetTerms` brings it back; no banner in demo mode or as a guest; the welcome link opens the terms before signing in.
+- [ ] Task 9, step 8: report a reply with "Other" and a comment: the moderator page (`:_moderation`) lists it and the reply leaves the reporter's thread. The same flow in demo mode. As a guest, the mail app opens with the link.
+- [ ] Task 10, step 7 (two accounts): A and B follow each other, A blocks B: both follows end, B's posts leave A's feed at once, B's reply to A's post is refused with "The author has blocked you.". Mute a word: its posts disappear; unmute: they come back. Ban A for 60 s with `gnokey`: A sees the ban card, is refused a post with the ban message, can still block, and posts again after 60 s without relaunching. The same flows in demo mode.
+- [ ] Task 11, step 6 (whole path, fresh account): welcome link, then the first gnod (terms, then the action), report, block, mute, a hidden reply, a ban. Demo mode: no banner; report, block and mute through the simulated wallet; the guide runs to its end unchanged. A guest: report by email; block and mute ask to sign in. The posts filtered in Task 8 leave the feed, the hashtag screen, profiles and threads.
+- [ ] Task 11, step 7: a release build (`MY_ENVIRONMENT=production npx expo run:ios --configuration Release`) lists only "Onyx testnet", no Custom, and a device which had stored `berty` or `custom` opens on onyx.
+- [ ] From the reviews: the ActionSheet actions (the Block confirmation, the guest sign-in alert) appear on iOS after the sheet closes.
+- [ ] From the reviews: a feed whose newest page is fully muted (mute a word that every post of that page contains) still loads older pages, and nothing crashes.
+- [ ] From the reviews: the terms sheet layout, and the markdown text scrolls.
+- [ ] Write down anything that differs from the spec here instead of fixing it beyond plan 3.
+
 ## For plan 3 (app)
 
 - `GetJsonTopPostsByID` returns `{}` in place of a hidden thread (the array is positional per requested id).
@@ -27,6 +47,9 @@ Plan 1 finished on 2026-12-04 and plan 2 (`2026-12-07-moderation-indexer.md`) on
 ## For plan 4 (onyx-1 deployment)
 
 - Guest feed on onyx-1 (decided by the user 2026-12-07): `GUEST_FEED_ADDRESS` (gnodev's test1 today) becomes a dedicated editorial account held by Berty (e.g. `dsocial`), separate from the admin/moderator account. It follows the active, interesting accounts; the guest reads its home feed. No code beyond the constant: the realm already drops from its home feed the accounts it blocks and the hidden posts. Rejected: ranking accounts by number of posts (needs indexer work, rewards spam) and asking the guest to follow (a guest cannot sign). Optional, same plan or later: on a signed-in user's empty feed, suggest accounts to follow (as X and Bluesky do).
+- After deploying on onyx-1, run `npm run terms:snapshot -- --rpc https://rpc.onyx.testnets.gno.land` in `mobile/` and commit the result if it changed.
+- Set the onyx indexer and notification service URLs in the `onyx` preset (`mobile/src/constants/networks.ts`).
+- The review notes (App Store / TestFlight) point to the `...` menu and the profile for report and block.
 - Run the tx-indexer and the dSocial indexer against onyx-1 (`-realm gno.land/r/nym-berty000/social`, the default); the report bot connects to that indexer.
 
 - The first admin **and** moderator is fixed in the realm source: Berty's account `g1qynsu9dwj9lq0m5fkje7jh6qy3md80ztqnshhm` (`initialAdmin`, decided by the user 2026-12-04), whatever key submits the package. Never deploy a tree where the integration patch replaced it with test1 (`make gno.integration` restores it; check `grep initialAdmin realm/moderation.gno` before deploying).
@@ -36,6 +59,8 @@ Plan 1 finished on 2026-12-04 and plan 2 (`2026-12-07-moderation-indexer.md`) on
 - A contract proposed with `ProposeAdminContract` must be able to call every admin act it will need.
 
 ## Knowingly left for later
+
+- Plan 3 (app): no list of blocked accounts (unblock is done from the profile), and reporting an account does not hide its posts.
 
 - Pre-existing, found reading the realm during plan 2's end-to-end run (not reproduced): `follow` returns the global post counter, 0 before the chain's first post, also when it records the follow (the followed account has a `UserPosts` without posts, e.g. created by its own `Follow`). The indexer reads 0 as "not followed" and ignores it. Only possible on a chain without any post yet.
 

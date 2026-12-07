@@ -1,4 +1,6 @@
+import Constants from "expo-constants";
 import { Platform } from "react-native";
+import { offeredNetworks } from "./offered-networks.ts";
 
 /**
  * A network is one unit: an RPC endpoint, the chain ID it serves, the path of the dSocial realm on
@@ -45,16 +47,14 @@ export const BERTY_NETWORK: Network = {
   gnoweb: "",
 };
 
-export const DEFAULT_NETWORK = BERTY_NETWORK;
-
 // In the order of the Network screen, where Custom comes last.
-export const NETWORK_PRESETS: readonly NetworkPreset[] = [
-  // "latest" follows the most recent gno.land testnet (Onyx, chain onyx-1, in December 2026). The
-  // namespace nym-berty000 must be registered on each new testnet before deploying the realm.
+const ALL_PRESETS: readonly NetworkPreset[] = [
+  // Onyx, chain onyx-1. Plan 4 sets its indexer and notification service.
   {
-    id: "latest-testnet",
-    label: "Latest testnet",
-    rpc: "https://rpc.latest.testnets.gno.land",
+    id: "onyx",
+    label: "Onyx testnet",
+    rpc: "https://rpc.onyx.testnets.gno.land",
+    chainId: "onyx-1",
     realm: DEFAULT_REALM,
     indexer: "",
     notification: "",
@@ -72,6 +72,15 @@ export const NETWORK_PRESETS: readonly NetworkPreset[] = [
     gnoweb: `http://${LOCAL_HOST}:8888`,
   },
 ];
+
+/** Release builds (app.config.js: MY_ENVIRONMENT=production) offer onyx-1 only. */
+export const OFFERED_NETWORKS = offeredNetworks(ALL_PRESETS, Constants.expoConfig?.extra?.releaseNetworks === true);
+
+export const NETWORK_PRESETS: readonly NetworkPreset[] = OFFERED_NETWORKS.presets;
+
+export const DEFAULT_NETWORK: Network = {
+  ...(ALL_PRESETS.find((preset) => preset.id === OFFERED_NETWORKS.defaultId) as Network),
+};
 
 /** Marks the user-entered network, which is restored verbatim instead of from a preset. */
 export const CUSTOM_NETWORK_ID = "custom";
