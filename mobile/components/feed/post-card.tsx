@@ -12,6 +12,7 @@ import RepostButton from "./repost-button";
 import RepostLabel from "./repost-label";
 import GnodLabel from "./gnod-label";
 import PostContentLabel from "./post-content-label";
+import { HiddenPost } from "@gno/components/moderation/hidden-post";
 import { GuideTarget } from "@gno/components/demo/guide-target";
 
 const noop = () => {};
@@ -61,6 +62,14 @@ export function PostCard({ post, variant = "feed", onPress = noop, onGnod = noop
       </Text>
     </Pressable>
   );
+
+  if (post.hidden) {
+    return (
+      <View style={styles.card}>
+        <HiddenPost variant="reply" />
+      </View>
+    );
+  }
 
   const card = (
     <Pressable onPress={() => onPress(post)} style={({ pressed }) => [styles.card, pressed && styles.pressed]}>
@@ -112,6 +121,13 @@ type QuotedPostProps = {
 // A reposted post, framed inside the card of the repost.
 export function QuotedPost({ post, onPress = noop }: QuotedPostProps) {
   const { openAccount, openHashtag } = usePostNavigation();
+  if (post.hidden) {
+    return (
+      <View style={styles.quote}>
+        <HiddenPost variant="quote" />
+      </View>
+    );
+  }
   return (
     <Pressable onPress={() => onPress(post)} style={styles.quote}>
       <View style={styles.meta}>

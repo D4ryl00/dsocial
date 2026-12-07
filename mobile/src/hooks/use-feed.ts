@@ -8,6 +8,7 @@ import { useIndexerContext } from "@gno/provider/indexer-provider";
 import { isReply } from "@gno/utils/post-utils";
 import { repliesHolding, withCounts } from "@gno/utils/opened-post";
 import { buildQuery } from "@gno/utils/realm-queries";
+import { isHiddenPostJson } from "../moderation/filter.ts";
 
 interface ThreadPosts {
   data: Post[];
@@ -48,9 +49,7 @@ export const useFeed = () => {
   async function fetchThread(post: Post): Promise<ThreadPosts> {
     const replyId = isReply(post) ? Number(post.id) : 0;
     const result = await gnonative.qEval(getActiveNetwork().realm, buildQuery({ fn: "GetThreadPosts", address: post.user_posts_addr, threadId: post.thread_id, replyId, start: 0, end: 100 }));
-    const json = await enrichData(result);
-
-    return json;
+    return await enrichData(result, undefined, "keep");
   }
 
   async function fetchFeed(address: string, startIndex: number, endIndex: number): Promise<ThreadPosts> {
@@ -59,7 +58,9 @@ export const useFeed = () => {
     return await enrichData(result, nHomePosts);
   }
 
-  async function enrichData(result: string, nHomePosts?: number) {
+  // stubs: "keep" turns a hidden post into a Post with hidden: true (a thread's replies show a line for it);
+  // "skip" drops it (every list).
+  async function enrichData(result: string, nHomePosts?: number, stubs: "keep" | "skip" = "skip") {
     const jsonResult = parser.toJson(result);
     // If isThread then jsonResult is {n_threads: number, posts: array<{index: number, post: Post}>} from GetThreadPosts.
     const isThread = "n_threads" in jsonResult;
@@ -70,14 +71,22 @@ export const useFeed = () => {
 
     for (const jsonPost of jsonPosts) {
       const post = isThread ? jsonPost.post : jsonPost;
+      if (isHiddenPostJson(post)) {
+        if (stubs === "keep" && post) posts.push(hiddenStub(post));
+        continue;
+      }
       const creator = await cache.getUser(post.creator);
 
       let repost_parent: Post | undefined;
 
       if (post.repost_user && post.parent_id) {
-        const parent_user = await cache.getUser(post.repost_user as string);
         const repost = await fetchParentPost(post.parent_id, post.repost_user as string);
-        repost_parent = convertToPost(repost, parent_user);
+        if (isHiddenPostJson(repost)) {
+          repost_parent = hiddenStub({ ...repost, id: post.parent_id, user_posts_addr: post.repost_user, thread_id: post.parent_id, parent_id: 0 });
+        } else {
+          const parent_user = await cache.getUser(post.repost_user as string);
+          repost_parent = convertToPost(repost, parent_user);
+        }
       }
 
       posts.push(convertToPost(post, creator, repost_parent));
@@ -86,6 +95,24 @@ export const useFeed = () => {
     return {
       data: posts.reverse(),
       n_posts,
+    };
+  }
+
+  // What stands for a post hidden by moderation: its ids, and nothing else.
+  function hiddenStub(jsonPost: any): Post {
+    return {
+      user: { name: "", address: "" as any, bech32: "", avatar: undefined },
+      id: String(jsonPost.id ?? ""),
+      user_posts_addr: jsonPost.user_posts_addr ?? "",
+      thread_id: jsonPost.thread_id ?? 0,
+      post: "",
+      date: "",
+      n_replies: 0,
+      n_gnods: 0,
+      n_replies_all: 0,
+      parent_id: jsonPost.parent_id ?? 0,
+      creator: "",
+      hidden: true,
     };
   }
 
@@ -106,6 +133,7 @@ export const useFeed = () => {
       n_gnods: jsonPost.n_gnods,
       n_replies_all: jsonPost.n_replies_all,
       parent_id: jsonPost.parent_id,
+      creator: jsonPost.creator,
       repost_parent,
     }
 
@@ -127,7 +155,7 @@ export const useFeed = () => {
   // Get the top-level post postId of the user posts of address (e.g. a thread, to open it).
   async function fetchPost(address: string, postId: number): Promise<Post> {
     const json = await fetchParentPost(postId, address);
-    if (!json) throw new Error(`No post ${postId} of ${address}`);
+    if (isHiddenPostJson(json)) throw new Error("This post was hidden by moderation.");
     return convertToPost(json, await cache.getUser(json.creator));
   }
 
@@ -139,6 +167,7 @@ export const useFeed = () => {
       getActiveNetwork().realm,
       buildQuery({ fn: "GetThreadPosts", address: post.user_posts_addr, threadId, replyId, start: 0, end: 100 })
     );
+    // A stub has no counts: a post hidden since stays as it was.
     return (await enrichData(result)).data.find((p) => String(p.id) === String(post.id));
   }
 
