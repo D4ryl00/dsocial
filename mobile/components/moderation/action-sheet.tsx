@@ -1,5 +1,5 @@
-import type { ComponentProps } from "react";
-import { Modal, Pressable, StyleSheet, Text, View } from "react-native";
+import { type ComponentProps, useEffect, useRef } from "react";
+import { Modal, Platform, Pressable, StyleSheet, Text, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import Ionicons from "@expo/vector-icons/Ionicons";
 import { theme } from "@gno/styles/theme";
@@ -14,11 +14,22 @@ export type ActionSheetItem = {
 
 type Props = { visible: boolean; items: ActionSheetItem[]; onClose: () => void };
 
-/** A bottom sheet of actions, e.g. the menu of a post or of an account. Choosing one closes the sheet first. */
+/** A bottom sheet of actions, e.g. the menu of a post or of an account. The chosen action runs once the sheet is closed (an Alert raised while a Modal dismisses may not show on iOS). */
 export function ActionSheet({ visible, items, onClose }: Props) {
   const insets = useSafeAreaInsets();
+  const chosen = useRef<(() => void) | undefined>(undefined);
+  const runChosen = () => {
+    const run = chosen.current;
+    chosen.current = undefined;
+    run?.();
+  };
+  // Android doesn't call the Modal's onDismiss.
+  useEffect(() => {
+    if (!visible && Platform.OS !== "ios") runChosen();
+  }, [visible]);
+
   return (
-    <Modal transparent animationType="slide" visible={visible} onRequestClose={onClose}>
+    <Modal transparent animationType="slide" visible={visible} onRequestClose={onClose} onDismiss={runChosen}>
       <View style={styles.backdrop}>
         <Pressable style={StyleSheet.absoluteFill} onPress={onClose} accessibilityLabel="Close" />
         <View style={[styles.sheet, { paddingBottom: insets.bottom + 12 }]}>
@@ -30,8 +41,8 @@ export function ActionSheet({ visible, items, onClose }: Props) {
                 key={item.label}
                 disabled={item.disabled}
                 onPress={() => {
+                  chosen.current = item.onPress;
                   onClose();
-                  item.onPress();
                 }}
                 accessibilityRole="button"
                 accessibilityState={{ disabled: !!item.disabled }}

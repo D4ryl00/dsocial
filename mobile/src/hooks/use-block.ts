@@ -14,6 +14,7 @@ export const useBlock = (onCommitted?: () => void) => {
   const tx = useWalletTx(() => onCommitted?.());
 
   const block = async (address: string, name: string) => {
+    if (tx.pending) return;
     if (guest) return signInAlert("Sign in to block accounts.");
     if (!account) return;
     if (!(await confirmBlock(name))) return;
@@ -21,6 +22,7 @@ export const useBlock = (onCommitted?: () => void) => {
   };
 
   const unblock = async (address: string) => {
+    if (tx.pending) return;
     if (guest) return signInAlert("Sign in to block accounts.");
     if (!account) return;
     await tx.send(unblockTx({ address, callerAddressBech32: account.bech32 }), "safety");

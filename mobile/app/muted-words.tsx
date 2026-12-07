@@ -52,6 +52,7 @@ export default function MutedWordsScreen() {
           <PillButton title="Add" variant="primary" size="sm" onPress={add} disabled={"error" in checked || tx.pending} loading={tx.pending} />
         </View>
         {error ? <Text style={styles.error}>{error}</Text> : null}
+        {muted.length === 0 ? <Text style={styles.empty}>No muted words yet.</Text> : null}
         <View style={styles.list}>
           {muted.map((word) => (
             <View key={word} style={styles.item}>
@@ -94,6 +95,7 @@ const styles = StyleSheet.create({
     fontSize: 16,
     color: theme.colors.text,
   },
+  empty: { ...theme.type.meta, color: theme.colors.textMuted },
   error: { ...theme.type.meta, color: theme.colors.destructive },
   list: { backgroundColor: theme.colors.white, borderRadius: theme.radius.card, overflow: "hidden" },
   item: { flexDirection: "row", alignItems: "center", gap: 10, minHeight: 48, paddingHorizontal: 16 },

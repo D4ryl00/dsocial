@@ -45,8 +45,8 @@ export function PostMenuButton({ post }: { post: Post }) {
 
   const blocked = viewer.blocks.includes(post.creator);
   const blockItem = blocked
-    ? { label: `Unblock @${post.user.name}`, icon: "checkmark-circle-outline" as const, onPress: () => void blockTx.unblock(post.creator) }
-    : { label: `Block @${post.user.name}`, icon: "ban-outline" as const, destructive: true, onPress: () => void blockTx.block(post.creator, post.user.name) };
+    ? { label: `Unblock @${post.user.name}`, disabled: blockTx.pending, icon: "checkmark-circle-outline" as const, onPress: () => void blockTx.unblock(post.creator) }
+    : { label: `Block @${post.user.name}`, disabled: blockTx.pending, icon: "ban-outline" as const, destructive: true, onPress: () => void blockTx.block(post.creator, post.user.name) };
   // A guest is asked to sign in; a signed-in user needs a realm with moderation.
   const items = guest || supported ? [item, blockItem] : [item];
 

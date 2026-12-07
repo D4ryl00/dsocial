@@ -152,9 +152,10 @@ export default function Page() {
       : { label: `Report @${user?.name ?? ""}`, icon: "flag-outline" as const, destructive: true, onPress: onPressReport };
 
   const blockItem = blocked
-    ? { label: `Unblock @${user?.name ?? ""}`, icon: "checkmark-circle-outline" as const, onPress: () => user && void blockTx.unblock(user.bech32) }
+    ? { label: `Unblock @${user?.name ?? ""}`, disabled: blockTx.pending, icon: "checkmark-circle-outline" as const, onPress: () => user && void blockTx.unblock(user.bech32) }
     : {
         label: `Block @${user?.name ?? ""}`,
+        disabled: blockTx.pending,
         icon: "ban-outline" as const,
         destructive: true,
         onPress: () => user && void blockTx.block(user.bech32, user.name),
@@ -192,6 +193,7 @@ export default function Page() {
           onPressFollowers={onPressFollowers}
           onPressFollow={onPressFollow}
           onPressUnfollow={onPressUnfollow}
+          unblocking={blockTx.pending}
           onPressUnblock={(address) => void blockTx.unblock(address)}
         />
       )}
