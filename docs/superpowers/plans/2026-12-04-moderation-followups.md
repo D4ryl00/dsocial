@@ -26,6 +26,7 @@ Plan 1 finished on 2026-12-04 and plan 2 (`2026-12-07-moderation-indexer.md`) on
 
 ## For plan 4 (onyx-1 deployment)
 
+- Guest feed on onyx-1 (decided by the user 2026-12-07): `GUEST_FEED_ADDRESS` (gnodev's test1 today) becomes a dedicated editorial account held by Berty (e.g. `dsocial`), separate from the admin/moderator account. It follows the active, interesting accounts; the guest reads its home feed. No code beyond the constant: the realm already drops from its home feed the accounts it blocks and the hidden posts. Rejected: ranking accounts by number of posts (needs indexer work, rewards spam) and asking the guest to follow (a guest cannot sign). Optional, same plan or later: on a signed-in user's empty feed, suggest accounts to follow (as X and Bluesky do).
 - Run the tx-indexer and the dSocial indexer against onyx-1 (`-realm gno.land/r/nym-berty000/social`, the default); the report bot connects to that indexer.
 
 - The first admin **and** moderator is fixed in the realm source: Berty's account `g1qynsu9dwj9lq0m5fkje7jh6qy3md80ztqnshhm` (`initialAdmin`, decided by the user 2026-12-04), whatever key submits the package. Never deploy a tree where the integration patch replaced it with test1 (`make gno.integration` restores it; check `grep initialAdmin realm/moderation.gno` before deploying).
