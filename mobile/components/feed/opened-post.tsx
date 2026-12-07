@@ -13,6 +13,7 @@ import RepostButton from "./repost-button";
 import { QuotedPost, usePostNavigation } from "./post-card";
 import { selectIsGuest, selectViewer, useAppSelector } from "@gno/redux";
 import { contentKey } from "@gno/moderation/filter";
+import { PostMenuButton } from "@gno/components/moderation/post-menu";
 import { GuideTarget } from "@gno/components/demo/guide-target";
 import { openedPostTarget } from "@gno/demo/guide/targets";
 
@@ -49,6 +50,7 @@ export function OpenedPost({ post, onGnod, onPressRepost, onPressReply }: Props)
           </Text>
           {post.user.bech32 ? <Text style={styles.meta}>{shortAddress(post.user.bech32)}</Text> : null}
         </View>
+        <PostMenuButton post={post} />
       </Pressable>
 
       {hashtagTarget ? <GuideTarget id={hashtagTarget}>{content}</GuideTarget> : content}

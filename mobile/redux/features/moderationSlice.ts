@@ -9,6 +9,8 @@ import { buildQuery, parseQEvalJson, parseQEvalString } from "@gno/utils/realm-q
 import { EMBEDDED_TERMS } from "@gno/constants/terms";
 import { ModerationState, parseModerationState } from "@gno/moderation/state";
 import { EMPTY_VIEWER, Viewer } from "@gno/moderation/filter";
+import type { ReasonKey } from "@gno/moderation/reasons";
+import type { ReportTarget } from "@gno/moderation/report-email";
 import { chooseTerms, Terms } from "@gno/moderation/terms";
 
 export type ModerationSupport = "unknown" | "supported" | "unsupported";
@@ -70,6 +72,50 @@ interface AcceptTermsTxParams {
 export const acceptTermsTx = createAppAsyncThunk<string, AcceptTermsTxParams, ThunkExtra>(
   "moderation/acceptTerms",
   ({ hash, callerAddressBech32 }) => makeCallTx({ fnc: "AcceptTerms", args: [["hash", hash]], callerAddressBech32 })
+);
+
+interface ReportPostTxParams {
+  target: Extract<ReportTarget, { kind: "post" }>;
+  reason: ReasonKey;
+  comment: string;
+  callerAddressBech32: string;
+}
+
+export const reportPostTx = createAppAsyncThunk<string, ReportPostTxParams, ThunkExtra>(
+  "moderation/reportPost",
+  ({ target, reason, comment, callerAddressBech32 }) =>
+    makeCallTx({
+      fnc: "ReportPost",
+      args: [
+        ["userPostsAddr", target.userPostsAddr],
+        ["threadid", String(target.threadId)],
+        ["postid", String(target.postId)],
+        ["reason", reason],
+        ["comment", comment],
+      ],
+      callerAddressBech32,
+    })
+);
+
+interface ReportAccountTxParams {
+  target: Extract<ReportTarget, { kind: "account" }>;
+  reason: ReasonKey;
+  comment: string;
+  callerAddressBech32: string;
+}
+
+export const reportAccountTx = createAppAsyncThunk<string, ReportAccountTxParams, ThunkExtra>(
+  "moderation/reportAccount",
+  ({ target, reason, comment, callerAddressBech32 }) =>
+    makeCallTx({
+      fnc: "ReportAccount",
+      args: [
+        ["addr", target.address],
+        ["reason", reason],
+        ["comment", comment],
+      ],
+      callerAddressBech32,
+    })
 );
 
 export const moderationSlice = createSlice({

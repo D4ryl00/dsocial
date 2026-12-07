@@ -18,6 +18,8 @@ export type Network = {
   indexer: string;
   /** The dSocial notification service, or "" if there is none for this network. */
   notification: string;
+  /** The gnoweb base URL (no trailing slash) which shows the realm's pages, or "" if there is none. */
+  gnoweb: string;
 };
 
 /** A preset without chainId serves a chain which changes over time. Its ID is read from the node. */
@@ -40,6 +42,7 @@ export const BERTY_NETWORK: Network = {
   realm: DEFAULT_REALM,
   indexer: "https://indexer.gno.berty.io",
   notification: "https://notification.gno.berty.io",
+  gnoweb: "",
 };
 
 export const DEFAULT_NETWORK = BERTY_NETWORK;
@@ -55,6 +58,7 @@ export const NETWORK_PRESETS: readonly NetworkPreset[] = [
     realm: DEFAULT_REALM,
     indexer: "",
     notification: "",
+    gnoweb: "https://onyx.testnets.gno.land",
   },
   BERTY_NETWORK,
   {
@@ -65,6 +69,7 @@ export const NETWORK_PRESETS: readonly NetworkPreset[] = [
     realm: DEFAULT_REALM,
     indexer: "",
     notification: "",
+    gnoweb: `http://${LOCAL_HOST}:8888`,
   },
 ];
 

@@ -15,6 +15,11 @@ import ErrorView from "@gno/components/view/account/no-account-view";
 import { StyleSheet, View } from "react-native";
 import { ScreenHeader, HeaderBackButton } from "@gno/components/ui/screen-header";
 import { theme } from "@gno/styles/theme";
+import { Pressable } from "react-native";
+import Ionicons from "@expo/vector-icons/Ionicons";
+import { ActionSheet } from "@gno/components/moderation/action-sheet";
+import { selectIsGuest, selectModerationSupported, selectViewer } from "@gno/redux";
+import { accountKey } from "@gno/moderation/filter";
 import { useWorldChanged } from "@gno/demo/demo-provider";
 
 export default function Page() {
@@ -35,6 +40,10 @@ export default function Page() {
   const dispatch = useAppDispatch();
 
   const currentUser = useAppSelector(selectAccount);
+  const guest = useAppSelector(selectIsGuest);
+  const supported = useAppSelector(selectModerationSupported);
+  const viewer = useAppSelector(selectViewer);
+  const [menuOpen, setMenuOpen] = useState(false);
   const feedController = useRef<FeedController>(null);
 
   useEffect(() => {
@@ -126,9 +135,33 @@ export default function Page() {
     router.navigate(postRoute(item));
   };
 
+  // Not on one's own profile; a signed-in user needs a realm with moderation.
+  const canReport = !!user && user.bech32 !== currentUser?.bech32 && (guest || supported);
+  const reported = !!user && viewer.reported.includes(accountKey(user.bech32));
+  const onPressReport = () => {
+    if (!user) return;
+    router.navigate({ pathname: "/report", params: { kind: "account", address: user.bech32, name: user.name } });
+  };
+  const menuItem = guest
+    ? { label: "Report by email", icon: "mail-outline" as const, onPress: onPressReport }
+    : reported
+      ? { label: "Reported", icon: "flag" as const, disabled: true, onPress: () => {} }
+      : { label: `Report @${user?.name ?? ""}`, icon: "flag-outline" as const, destructive: true, onPress: onPressReport };
+
   return (
     <View style={styles.screen}>
-      <ScreenHeader title={user?.name ?? accountName ?? ""} left={<HeaderBackButton />} />
+      <ScreenHeader
+        title={user?.name ?? accountName ?? ""}
+        left={<HeaderBackButton />}
+        right={
+          canReport ? (
+            <Pressable onPress={() => setMenuOpen(true)} accessibilityRole="button" accessibilityLabel="More" style={styles.more}>
+              <Ionicons name="ellipsis-horizontal" size={22} color={theme.colors.text} />
+            </Pressable>
+          ) : undefined
+        }
+      />
+      <ActionSheet visible={menuOpen} items={[menuItem]} onClose={() => setMenuOpen(false)} />
       {/* The loading screen only until the account is known: loading again (coming back here) leaves the feed where it is. */}
       {error || !user || !currentUser ? (
         <ErrorView message={error} />
@@ -153,6 +186,7 @@ export default function Page() {
 }
 
 const styles = StyleSheet.create({
+  more: { width: 44, height: 44, alignItems: "center", justifyContent: "center" },
   screen: {
     flex: 1,
     backgroundColor: theme.colors.white,

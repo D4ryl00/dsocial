@@ -46,6 +46,7 @@ export const getNetwork = (id: string): Network | undefined => {
       realm: custom.realm || DEFAULT_REALM,
       indexer: indexers?.[id] ?? "",
       notification: "",
+      gnoweb: "",
     };
   }
 

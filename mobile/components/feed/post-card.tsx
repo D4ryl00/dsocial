@@ -13,6 +13,7 @@ import RepostLabel from "./repost-label";
 import GnodLabel from "./gnod-label";
 import PostContentLabel from "./post-content-label";
 import { HiddenPost } from "@gno/components/moderation/hidden-post";
+import { PostMenuButton } from "@gno/components/moderation/post-menu";
 import { GuideTarget } from "@gno/components/demo/guide-target";
 
 const noop = () => {};
@@ -84,6 +85,7 @@ export function PostCard({ post, variant = "feed", onPress = noop, onGnod = noop
           <View style={styles.meta}>
             {guide?.name ? <GuideTarget id={guide.name} style={styles.nameBox}>{name}</GuideTarget> : name}
             <TimeStampLabel timestamp={post.date} />
+            <PostMenuButton post={post} />
           </View>
           <PostContentLabel onMentionPress={openAccount} onHashtagPress={openHashtag}>
             {post.post}

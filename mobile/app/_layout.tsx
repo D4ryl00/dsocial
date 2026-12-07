@@ -76,6 +76,7 @@ export default function AppLayout() {
                         >
                           <Stack.Screen name="post/index" options={{ presentation: "modal" }} />
                           <Stack.Screen name="repost/index" options={{ presentation: "modal" }} />
+                          <Stack.Screen name="report" options={{ presentation: "modal" }} />
                           <Stack.Screen name="push-notifications" options={{ presentation: "modal" }} />
                           <Stack.Screen name="terms" options={{ presentation: "modal" }} />
                         </Stack>
