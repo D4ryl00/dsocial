@@ -4,7 +4,7 @@ Plan 1 finished on 2026-12-04 and plan 2 (`2026-12-07-moderation-indexer.md`) on
 
 ## Done in plan 2 (indexer)
 
-- The indexer applies `Block` (follows end both ways), keeps hidden posts and accounts out of `GetHomePosts` (`nPosts` counts visible posts only), and does not stream a reply to an author who blocked the replier, nor a reply from a hidden account.
+- The indexer applies `Block` (follows end both ways, and the blocked account's posts, past ones too, leave the blocker's feed as in the realm's `GetJsonHomePosts`), keeps hidden posts and accounts out of `GetHomePosts` (`nPosts` counts visible posts only), and does not stream a reply to an author who blocked the replier, nor a reply from a hidden account.
 - It reads realm **calls**, not chain events: a moderation act done through a contract authority (`ProposeAdminContract`, `SetModeratorsContract`) is not seen. For the beta every act is a `gnokey maketx call` on the realm.
 - The notification service is unchanged and does not push reports (decision D8a).
 
