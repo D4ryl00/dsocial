@@ -63,7 +63,18 @@ describe("moderation state", () => {
     assert.equal(describeRefusal(p + "blocked by the author"), "The author has blocked you.");
     assert.equal(describeRefusal(p + "post is hidden"), "This post was hidden by moderation.");
     assert.equal(describeRefusal(p + "account is hidden"), "This account was hidden by moderation.");
-    assert.equal(describeRefusal(p + "moderation: word is longer than 50 bytes"), "Word is longer than 50 bytes.");
+    assert.equal(
+      describeRefusal(p + "moderation: word is longer than 50 bytes"),
+      "The chain replied: Word is longer than 50 bytes.",
+    );
+    const long = describeRefusal(p + "moderation: " + "x".repeat(500))!;
+    assert.ok(long.startsWith("The chain replied: X"), long);
+    assert.ok(long.length <= "The chain replied: ".length + 200, String(long.length));
+    assert.ok(long.endsWith("…"), long);
+    assert.equal(
+      describeRefusal(p + "moderation: hash does not match the current terms"),
+      "The terms of use changed. Read them again and accept.",
+    );
     assert.equal(describeRefusal("something else"), undefined);
   });
 });

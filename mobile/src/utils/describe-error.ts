@@ -50,7 +50,8 @@ export const describeError = (error: { message?: string; code?: string } | undef
   let message = error?.message?.trim() ?? "";
   while (FRAMING.test(message)) message = message.replace(FRAMING, "").trim();
   if (!message) return "Something went wrong.";
-  // The realm's moderation refusals, in the app's words (they are the app's rules, not the realm's free text).
+  // The realm's moderation refusals, in the app's words (they are the app's rules); its other moderation text,
+  // attributed (see describeRefusal).
   const refusal = describeRefusal(message);
   if (refusal) return refusal;
   if (message.length > MAX_LENGTH) message = `${message.slice(0, MAX_LENGTH - 1)}…`;

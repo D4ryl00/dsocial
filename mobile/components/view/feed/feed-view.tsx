@@ -146,6 +146,19 @@ export default function FeedView({ onPress, onGnod, bech32 = "", hashtag = "", t
     }
   };
 
+  /**
+   * While fewer than a page of the loaded posts are visible and older pages remain, fetch the next one. Bounded by
+   * MAX_HIDDEN_PAGES.
+   */
+  const loadOlderUntilPage = async () => {
+    for (let i = 0; i < MAX_HIDDEN_PAGES; i++) {
+      const current = loaded.current;
+      if (!current || current.feed !== feedId || current.bottom <= 0) return;
+      if (current.posts.filter((p) => isVisibleTo(p, viewerRef.current)).length >= PAGE_SIZE) return;
+      await loadOlder();
+    }
+  };
+
   const reloadShown = async () => {
     const current = loaded.current;
     if (!current || current.feed !== feedId || current.bottom >= current.top) return;
@@ -166,6 +179,17 @@ export default function FeedView({ onPress, onGnod, bech32 = "", hashtag = "", t
       run(loadNewest).then(() => setLoading(undefined));
     }, [feedId])
   );
+
+  // The viewer's state came after the first page (a cold start), or changed (a block, a muted word): the list may be
+  // left too short to reach its end, so `onEndReached` would not fire.
+  const firstViewer = useRef(true);
+  useEffect(() => {
+    if (firstViewer.current) {
+      firstViewer.current = false;
+      return;
+    }
+    run(loadOlderUntilPage);
+  }, [viewer]);
 
   useEffect(() => {
     if (!controllerRef) return;

@@ -59,6 +59,9 @@ export const banMessage = (ban: Ban): string => {
   return `Your account is banned until ${formatUntil(ban.until)}.${reason}`;
 };
 
+// The longest realm text shown, as in describeError.
+const MAX_REALM_TEXT = 200;
+
 /** The user-facing text for a moderation refusal found anywhere in a chain or demo message, or undefined. */
 export const describeRefusal = (message: string): string | undefined => {
   if (message.includes("terms of use not accepted")) {
@@ -83,10 +86,17 @@ export const describeRefusal = (message: string): string | undefined => {
   if (message.includes("account is hidden")) {
     return "This account was hidden by moderation.";
   }
+  // AcceptTerms with the hash of terms which changed meanwhile.
+  if (message.includes("hash does not match the current terms")) {
+    return "The terms of use changed. Read them again and accept.";
+  }
+  // Any other refusal of the moderation library: the realm's text, attributed and cut as describeError does.
   const lib = message.match(/moderation: ([^\n]+)/);
   if (lib) {
-    const t = lib[1].trim().replace(/\.+$/, "");
-    return t.charAt(0).toUpperCase() + t.slice(1) + ".";
+    let t = lib[1].trim().replace(/\.+$/, "");
+    t = t.charAt(0).toUpperCase() + t.slice(1);
+    t = t.length > MAX_REALM_TEXT ? `${t.slice(0, MAX_REALM_TEXT - 1)}…` : `${t}.`;
+    return `The chain replied: ${t}`;
   }
   return undefined;
 };

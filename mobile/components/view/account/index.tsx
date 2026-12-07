@@ -108,8 +108,11 @@ function AccountView(props: Props) {
         )}
       </View>
 
+      {/* Every post of a blocked account would be filtered out: don't fetch them. */}
       <View style={styles.posts}>
-        <FeedView onPress={onPressPost} onGnod={onGnod} bech32={user.bech32} type="userPosts" controllerRef={feedController} />
+        {blocked ? null : (
+          <FeedView onPress={onPressPost} onGnod={onGnod} bech32={user.bech32} type="userPosts" controllerRef={feedController} />
+        )}
       </View>
     </View>
   );
