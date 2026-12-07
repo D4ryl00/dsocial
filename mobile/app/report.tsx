@@ -3,7 +3,7 @@ import { KeyboardAvoidingView, Linking, Platform, Pressable, ScrollView, StyleSh
 import { useLocalSearchParams, useRouter } from "expo-router";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import Ionicons from "@expo/vector-icons/Ionicons";
-import { reportAccountTx, reportPostTx, selectAccount, selectIsGuest, useAppSelector } from "@gno/redux";
+import { reportAccountTx, reportFeedback, reportPostTx, selectAccount, selectIsGuest, useAppDispatch, useAppSelector } from "@gno/redux";
 import { useWalletTx } from "@gno/hooks/use-wallet-tx";
 import { SheetHeader } from "@gno/components/ui/sheet-header";
 import { useActiveNetwork } from "@gno/utils/network-store";
@@ -23,6 +23,7 @@ export default function Page() {
   const router = useRouter();
   const insets = useSafeAreaInsets();
   const network = useActiveNetwork();
+  const dispatch = useAppDispatch();
   const account = useAppSelector(selectAccount);
   const guest = useAppSelector(selectIsGuest);
 
@@ -30,7 +31,7 @@ export default function Page() {
   const [comment, setComment] = useState("");
 
   const target: ReportTarget | undefined =
-    params.kind === "post" && params.userPostsAddr
+    params.kind === "post" && params.userPostsAddr && Number.isFinite(parseInt(params.threadId ?? "", 10)) && Number.isFinite(parseInt(params.postId ?? "", 10))
       ? {
           kind: "post",
           userPostsAddr: params.userPostsAddr,
@@ -44,13 +45,18 @@ export default function Page() {
 
   const reportTx = useWalletTx(() => router.back());
   const error = checkReport(reason, comment);
-  // Shown once the user has typed: "Choose a reason." says nothing the list doesn't.
-  const commentError = reason ? error : undefined;
+  // "Choose a reason." says nothing the list doesn't, but a comment too long is worth saying at once.
+  const commentError = reason ? error : checkReport("spam", comment);
 
   const onAction = async () => {
     if (!target || !reason || error) return;
     if (guest) {
-      await Linking.openURL(reportEmailUrl({ target, reason, comment, network }));
+      try {
+        await Linking.openURL(reportEmailUrl({ target, reason, comment, network }));
+      } catch {
+        dispatch(reportFeedback("error", "No mail app found. Write to contact@berty.tech."));
+        return;
+      }
       router.back();
       return;
     }

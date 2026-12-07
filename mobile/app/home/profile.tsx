@@ -266,7 +266,11 @@ export default function Page() {
               icon={<Ionicons name="mail-outline" size={18} color={theme.colors.textSecondary} />}
               title="Contact"
               subtitle="contact@berty.tech"
-              onPress={() => void Linking.openURL("mailto:contact@berty.tech")}
+              onPress={() =>
+                Linking.openURL("mailto:contact@berty.tech").catch(() =>
+                  dispatch(reportFeedback("error", "No mail app found. Write to contact@berty.tech."))
+                )
+              }
             />
           </SettingsGroup>
 
