@@ -27,6 +27,7 @@ type Props = {
 export function OpenedPost({ post, onGnod, onPressRepost, onPressReply }: Props) {
   const { openAccount, openHashtag } = usePostNavigation();
   const guest = useAppSelector(selectIsGuest);
+  const quoteHidden = !!post.repost_parent?.hidden;
   const gnods = (post.repost_parent ? post.repost_parent.n_gnods : post.n_gnods) ?? 0;
   const content = (
     <PostContentLabel size="large" onMentionPress={openAccount} onHashtagPress={openHashtag}>
@@ -57,9 +58,11 @@ export function OpenedPost({ post, onGnod, onPressRepost, onPressReply }: Props)
         <Text style={styles.countText}>
           <Text style={styles.countNumber}>{post.n_replies}</Text> {plural(post.n_replies, "reply", "replies")}
         </Text>
-        <Text style={styles.countText}>
-          <Text style={styles.countNumber}>{gnods}</Text> {plural(gnods, "gnod", "gnods")}
-        </Text>
+        {quoteHidden ? null : (
+          <Text style={styles.countText}>
+            <Text style={styles.countNumber}>{gnods}</Text> {plural(gnods, "gnod", "gnods")}
+          </Text>
+        )}
       </View>
 
       {/* A guest can't act: the counts above say it all. */}
@@ -68,8 +71,8 @@ export function OpenedPost({ post, onGnod, onPressRepost, onPressReply }: Props)
           <Pressable onPress={onPressReply} accessibilityRole="button" accessibilityLabel="Reply" style={styles.action}>
             <Ionicons name="chatbubble-outline" size={22} color={theme.colors.textMuted} />
           </Pressable>
-          {isReply(post) ? null : <RepostButton post={post} onPressRepost={onPressRepost} style={styles.action} />}
-          <GnodLabel post={post} onGnod={onGnod} style={styles.action} />
+          {isReply(post) || quoteHidden ? null : <RepostButton post={post} onPressRepost={onPressRepost} style={styles.action} />}
+          {quoteHidden ? null : <GnodLabel post={post} onGnod={onGnod} style={styles.action} />}
         </View>
       )}
     </View>

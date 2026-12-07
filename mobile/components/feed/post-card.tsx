@@ -54,6 +54,8 @@ type PostCardProps = {
 export function PostCard({ post, variant = "feed", onPress = noop, onGnod = noop, showActions = true, guide }: PostCardProps) {
   const { openAccount, openHashtag, openRepost } = usePostNavigation();
   const reply = variant === "reply";
+  // The quoted post is hidden: nothing to repost or gnod.
+  const quoteHidden = !!post.repost_parent?.hidden;
   const avatarSize = reply ? 36 : 42;
   const name = (
     <Pressable onPress={() => openAccount(post.user.name)} style={styles.nameBox} hitSlop={6}>
@@ -96,8 +98,8 @@ export function PostCard({ post, variant = "feed", onPress = noop, onGnod = noop
               ) : (
                 <RepliesLabel replyCount={post.n_replies} />
               )}
-              {isReply(post) ? null : <RepostButton post={post} onPressRepost={openRepost} />}
-              {guide?.gnod ? (
+              {isReply(post) || quoteHidden ? null : <RepostButton post={post} onPressRepost={openRepost} />}
+              {quoteHidden ? null : guide?.gnod ? (
                 <GuideTarget id={guide.gnod}>
                   <GnodLabel post={post} onGnod={onGnod} />
                 </GuideTarget>

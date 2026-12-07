@@ -82,7 +82,7 @@ export const useFeed = () => {
       if (post.repost_user && post.parent_id) {
         const repost = await fetchParentPost(post.parent_id, post.repost_user as string);
         if (isHiddenPostJson(repost)) {
-          repost_parent = hiddenStub({ ...repost, id: post.parent_id, user_posts_addr: post.repost_user, thread_id: post.parent_id, parent_id: 0 });
+          repost_parent = hiddenStub({ id: post.parent_id, user_posts_addr: post.repost_user, thread_id: post.parent_id, parent_id: 0 });
         } else {
           const parent_user = await cache.getUser(post.repost_user as string);
           repost_parent = convertToPost(repost, parent_user);
@@ -155,6 +155,7 @@ export const useFeed = () => {
   // Get the top-level post postId of the user posts of address (e.g. a thread, to open it).
   async function fetchPost(address: string, postId: number): Promise<Post> {
     const json = await fetchParentPost(postId, address);
+    if (!json) throw new Error(`No post ${postId} of ${address}`);
     if (isHiddenPostJson(json)) throw new Error("This post was hidden by moderation.");
     return convertToPost(json, await cache.getUser(json.creator));
   }
