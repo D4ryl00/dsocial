@@ -269,7 +269,7 @@ export default function Page() {
               title="Terms of use"
               onPress={() => router.navigate("/terms")}
             />
-            {guest || supported ? (
+            {supported ? (
               <SettingsRow
                 icon={<Ionicons name="eye-off-outline" size={18} color={theme.colors.textSecondary} />}
                 title="Muted words"

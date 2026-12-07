@@ -186,7 +186,14 @@ export const { selectModerationSupported, selectMyModeration, selectTerms } = mo
 
 /** What the signed-in viewer filters out. The same object while their state is unchanged (filter.ts memoizes on it). */
 export const selectViewer: (state: RootState) => Viewer = createSelector(
-  [(state: RootState) => state.moderation.me, (state: RootState) => state.moderation.support, (state: RootState) => state.account.guest],
-  (me, support, guest): Viewer =>
-    guest || support !== "supported" || !me ? EMPTY_VIEWER : { blocks: me.blocks, muted: me.muted, reported: me.reported }
+  [
+    (state: RootState) => state.moderation.me,
+    (state: RootState) => state.moderation.support,
+    (state: RootState) => state.account.guest,
+    (state: RootState) => state.account.account?.bech32,
+  ],
+  (me, support, guest, bech32): Viewer =>
+    guest || support !== "supported" || !me
+      ? EMPTY_VIEWER
+      : { me: bech32, blocks: me.blocks, muted: me.muted, reported: me.reported }
 );

@@ -6,19 +6,26 @@ import { useSearch } from "@gno/hooks/use-search";
 import { Following, Post, User } from "@gno/types";
 import { postRoute } from "@gno/utils/post-route";
 import { useGuideScreen } from "@gno/components/demo/use-guide-screen";
-import { setPostToReply, useAppDispatch, useAppSelector, selectAccount, gnodTxAndRedirectToSign } from "@gno/redux";
+import {
+  setPostToReply,
+  useAppDispatch,
+  useAppSelector,
+  selectAccount,
+  gnodTxAndRedirectToSign,
+  selectIsGuest,
+  selectModerationSupported,
+  selectViewer,
+} from "@gno/redux";
 import { followTxAndRedirectToSign, selectProfileAccountName, setFollows, unfollowTxAndRedirectToSign } from "redux/features/profileSlice";
 import { usePostsCount } from "@gno/hooks/use-posts-count";
 import { useUserCache } from "@gno/hooks/use-user-cache";
 import { useWalletTx } from "@gno/hooks/use-wallet-tx";
 import ErrorView from "@gno/components/view/account/no-account-view";
-import { StyleSheet, View } from "react-native";
+import { Pressable, StyleSheet, View } from "react-native";
 import { ScreenHeader, HeaderBackButton } from "@gno/components/ui/screen-header";
 import { theme } from "@gno/styles/theme";
-import { Pressable } from "react-native";
 import Ionicons from "@expo/vector-icons/Ionicons";
 import { ActionSheet } from "@gno/components/moderation/action-sheet";
-import { selectIsGuest, selectModerationSupported, selectViewer } from "@gno/redux";
 import { accountKey } from "@gno/moderation/filter";
 import { useBlock } from "@gno/hooks/use-block";
 import { useWorldChanged } from "@gno/demo/demo-provider";
@@ -137,8 +144,9 @@ export default function Page() {
     router.navigate(postRoute(item));
   };
 
-  // Not on one's own profile; a signed-in user needs a realm with moderation.
-  const canReport = !!user && user.bech32 !== currentUser?.bech32 && (guest || supported);
+  // A guest reports by email (the account which provides their feed isn't theirs). A signed-in user: not on their
+  // own profile, and on a realm with moderation.
+  const canReport = !!user && (guest || (user.bech32 !== currentUser?.bech32 && supported));
   const blocked = !!user && viewer.blocks.includes(user.bech32);
   const reported = !!user && viewer.reported.includes(accountKey(user.bech32));
   const onPressReport = () => {
@@ -160,7 +168,8 @@ export default function Page() {
         destructive: true,
         onPress: () => user && void blockTx.block(user.bech32, user.name),
       };
-  const menuItems = guest || supported ? [menuItem, blockItem] : [menuItem];
+  // A realm with moderation only (a guest is asked to sign in).
+  const menuItems = supported ? [menuItem, blockItem] : [menuItem];
 
   return (
     <View style={styles.screen}>

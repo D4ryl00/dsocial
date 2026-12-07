@@ -1,6 +1,8 @@
 /** What a viewer sees: pure rules that hide posts from their blocks, muted words and reports. */
 
 export type Viewer = {
+  /** The viewer's own address, when signed in: their own posts are not hidden by their muted words. */
+  me?: string;
   blocks: readonly string[];
   muted: readonly string[];
   reported: readonly string[];
@@ -58,7 +60,7 @@ export function isVisibleTo(post: FilterablePost, viewer: Viewer): boolean {
   if (post.hidden) return true;
   if (viewer.blocks.includes(post.creator)) return false;
   if (viewer.reported.includes(contentKey(post))) return false;
-  if (containsMutedWord(post.post, viewer.muted)) return false;
+  if (post.creator !== viewer.me && containsMutedWord(post.post, viewer.muted)) return false;
   if (post.repost_parent && !isVisibleTo(post.repost_parent, viewer)) return false;
   return true;
 }

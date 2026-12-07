@@ -11,7 +11,8 @@ import { ActionSheet } from "./action-sheet";
 
 /**
  * The "…" button of a post, and its menu. Nothing on one's own post, on a stub, or (for a signed-in user)
- * on a realm without moderation. A guest reports by email.
+ * on a realm without moderation. A guest reports by email, and has no own post (the account which provides their
+ * feed isn't theirs).
  */
 export function PostMenuButton({ post }: { post: Post }) {
   const router = useRouter();
@@ -23,7 +24,7 @@ export function PostMenuButton({ post }: { post: Post }) {
   const reported = viewer.reported.includes(contentKey(post));
   const blockTx = useBlock();
 
-  if (post.hidden || post.creator === account?.bech32 || (!guest && !supported)) return null;
+  if (post.hidden || (!guest && (post.creator === account?.bech32 || !supported))) return null;
 
   const report = () =>
     router.navigate({
@@ -47,8 +48,8 @@ export function PostMenuButton({ post }: { post: Post }) {
   const blockItem = blocked
     ? { label: `Unblock @${post.user.name}`, disabled: blockTx.pending, icon: "checkmark-circle-outline" as const, onPress: () => void blockTx.unblock(post.creator) }
     : { label: `Block @${post.user.name}`, disabled: blockTx.pending, icon: "ban-outline" as const, destructive: true, onPress: () => void blockTx.block(post.creator, post.user.name) };
-  // A guest is asked to sign in; a signed-in user needs a realm with moderation.
-  const items = guest || supported ? [item, blockItem] : [item];
+  // A realm with moderation only (a guest is asked to sign in).
+  const items = supported ? [item, blockItem] : [item];
 
   return (
     <>

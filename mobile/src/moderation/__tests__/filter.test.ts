@@ -53,6 +53,13 @@ test("visibility", () => {
   assert.equal(isVisibleTo(stub, viewer({ blocks: ["g1bob"] })), true);
 });
 
+test("one's own posts are not hidden by one's muted words", () => {
+  const mine = post({ creator: "g1me", post: "A Bad day" });
+  assert.equal(isVisibleTo(mine, viewer({ me: "g1me", muted: ["bad day"] })), true);
+  assert.equal(isVisibleTo(mine, viewer({ me: "g1other", muted: ["bad day"] })), false);
+  assert.equal(isVisibleTo(mine, viewer({ muted: ["bad day"] })), false);
+});
+
 test("hidden JSON", () => {
   assert.equal(isHiddenPostJson(undefined), true);
   assert.equal(isHiddenPostJson(null), true);
