@@ -38,6 +38,12 @@ type postReply struct {
 	RecipientAddr string
 }
 
+// effect is what a call gives the streams: at most one of its fields is set.
+type effect struct {
+	reply  *postReply
+	report *report
+}
+
 // index holds the home posts of every user, built from the realm calls. It is safe for concurrent
 // use: the subscription writes it while the gRPC handlers read it.
 type index struct {
@@ -74,8 +80,9 @@ func (ix *index) getOrCreateUserPosts(userAddr string) *UserPosts {
 	return userPosts
 }
 
-// apply updates the index with the call. For a PostReply, it returns the reply.
-func (ix *index) apply(c call) (*postReply, error) {
+// apply updates the index with the call. It returns the reply of a PostReply, the report of a
+// ReportPost or ReportAccount.
+func (ix *index) apply(c call) (effect, error) {
 	ix.mu.Lock()
 	defer ix.mu.Unlock()
 
@@ -83,7 +90,7 @@ func (ix *index) apply(c call) (*postReply, error) {
 	case "PostMessage", "RepostThread":
 		postID, err := ix.parsePostID(c.Data)
 		if err != nil {
-			return nil, err
+			return effect{}, err
 		}
 		ix.authors[postID] = c.Caller
 
@@ -96,40 +103,40 @@ func (ix *index) apply(c call) (*postReply, error) {
 				follower.homePosts = append(follower.homePosts, post)
 			}
 		}
-		return nil, nil
+		return effect{}, nil
 
 	case "Follow":
 		if len(c.Args) < 1 {
-			return nil, errors.New("Follow: missing followedAddr")
+			return effect{}, errors.New("Follow: missing followedAddr")
 		}
 		startedPostsCtr, err := ix.parsePostID(c.Data)
 		if err != nil {
-			return nil, err
+			return effect{}, err
 		}
 		if startedPostsCtr == 0 {
 			// Already following, or nobody to follow. See UserPosts.follow in the realm.
-			return nil, nil
+			return effect{}, nil
 		}
 		ix.getOrCreateUserPosts(c.Args[0]).followers[c.Caller] = startedPostsCtr
-		return nil, nil
+		return effect{}, nil
 
 	case "Unfollow":
 		if len(c.Args) < 1 {
-			return nil, errors.New("Unfollow: missing followedAddr")
+			return effect{}, errors.New("Unfollow: missing followedAddr")
 		}
 		if followed, ok := ix.userPosts[c.Args[0]]; ok {
 			delete(followed.followers, c.Caller)
 		}
-		return nil, nil
+		return effect{}, nil
 
 	case "PostReply":
 		// PostReply(userPostsAddr, threadid, postid, body)
 		if len(c.Args) < 4 {
-			return nil, fmt.Errorf("PostReply: expected 4 arguments, got %d", len(c.Args))
+			return effect{}, fmt.Errorf("PostReply: expected 4 arguments, got %d", len(c.Args))
 		}
 		newPostID, err := ix.parsePostID(c.Data)
 		if err != nil {
-			return nil, err
+			return effect{}, err
 		}
 		ix.authors[newPostID] = c.Caller
 
@@ -144,10 +151,10 @@ func (ix *index) apply(c call) (*postReply, error) {
 		// The realm refuses a reply to a post whose author blocks the caller: guard the
 		// notification anyway. A hidden account's reply is not shown: don't notify it either.
 		if ix.isBlocked(recipient, c.Caller) || ix.hiddenAccounts[c.Caller] {
-			return nil, nil
+			return effect{}, nil
 		}
 
-		return &postReply{
+		return effect{reply: &postReply{
 			UserReplyAddr: c.Caller,
 			UserPostAddr:  c.Args[0],
 			ThreadID:      c.Args[1],
@@ -155,11 +162,15 @@ func (ix *index) apply(c call) (*postReply, error) {
 			Message:       c.Args[3],
 			NewPostID:     strconv.FormatUint(newPostID, 10),
 			RecipientAddr: recipient,
-		}, nil
+		}}, nil
+
+	case "ReportPost", "ReportAccount":
+		r, err := parseReport(c)
+		return effect{report: r}, err
 
 	default:
 		_, err := ix.applyModeration(c)
-		return nil, err
+		return effect{}, err
 	}
 }
 

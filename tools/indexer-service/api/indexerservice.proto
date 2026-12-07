@@ -10,6 +10,8 @@ service IndexerService {
   rpc GetHomePosts(GetHomePostsRequest) returns (GetHomePostsResponse);
   // StreamPostReply returns a stream of PostReply functions that are called in the blockchain
   rpc StreamPostReply(StreamPostReplyRequest) returns (stream StreamPostReplyResponse);
+  // StreamReport returns a stream of the new reports (ReportPost and ReportAccount calls).
+  rpc StreamReport(StreamReportRequest) returns (stream StreamReportResponse);
   // Hello is for debug purposes
   rpc Hello(HelloRequest) returns (HelloResponse);
   // HelloStream is for debug purposes
@@ -43,6 +45,21 @@ message StreamPostReplyResponse {
   string newPostID = 6 [json_name = "newPostID"];
   // The author of the post which is replied to, who should be notified. Empty if unknown, then use userPostAddr.
   string recipientAddr = 7 [json_name = "recipientAddr"];
+}
+
+message StreamReportRequest {}
+
+message StreamReportResponse {
+  string reporterAddr = 1 [json_name = "reporterAddr"];
+  // "post" or "account".
+  string kind = 2 [json_name = "kind"];
+  // The reported post's user posts, or the reported account.
+  string userPostAddr = 3 [json_name = "userPostAddr"];
+  // The reported post, as in ReportPost (postID == threadID for a thread). Empty for an account.
+  string threadID = 4 [json_name = "threadID"];
+  string postID = 5 [json_name = "postID"];
+  string reason = 6 [json_name = "reason"];
+  string comment = 7 [json_name = "comment"];
 }
 
 message HelloRequest {

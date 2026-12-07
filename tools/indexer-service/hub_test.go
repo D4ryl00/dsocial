@@ -7,7 +7,7 @@ import (
 )
 
 func TestEverySubscriberGetsEachReply(t *testing.T) {
-	hub := newReplyHub(zap.NewNop())
+	hub := newHub[*postReply](zap.NewNop(), "StreamPostReply")
 	a, unsubscribeA := hub.subscribe()
 	b, unsubscribeB := hub.subscribe()
 	defer unsubscribeA()
@@ -28,7 +28,7 @@ func TestEverySubscriberGetsEachReply(t *testing.T) {
 }
 
 func TestRepliesAreNotKeptWithoutSubscribers(t *testing.T) {
-	hub := newReplyHub(zap.NewNop())
+	hub := newHub[*postReply](zap.NewNop(), "StreamPostReply")
 	hub.publish(&postReply{NewPostID: "1"})
 
 	ch, unsubscribe := hub.subscribe()
@@ -41,7 +41,7 @@ func TestRepliesAreNotKeptWithoutSubscribers(t *testing.T) {
 }
 
 func TestPublishDoesNotBlockOnASlowSubscriber(t *testing.T) {
-	hub := newReplyHub(zap.NewNop())
+	hub := newHub[*postReply](zap.NewNop(), "StreamPostReply")
 	_, unsubscribe := hub.subscribe()
 	defer unsubscribe()
 
@@ -51,7 +51,7 @@ func TestPublishDoesNotBlockOnASlowSubscriber(t *testing.T) {
 }
 
 func TestUnsubscribedChannelGetsNothing(t *testing.T) {
-	hub := newReplyHub(zap.NewNop())
+	hub := newHub[*postReply](zap.NewNop(), "StreamPostReply")
 	ch, unsubscribe := hub.subscribe()
 	unsubscribe()
 	hub.publish(&postReply{NewPostID: "1"})

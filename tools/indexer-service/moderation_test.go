@@ -71,12 +71,12 @@ func TestReplyToBlockerIsNotNotified(t *testing.T) {
 	mustApply(t, ix, call{Func: "PostMessage", Caller: bob, Data: postID("1")})
 	mustApply(t, ix, call{Func: "Block", Caller: bob, Args: []string{alice}, Data: "\n\n"})
 	// The realm refuses this reply today: the index guards the notification anyway.
-	if reply := mustApply(t, ix, call{Func: "PostReply", Caller: alice, Args: []string{bob, "1", "1", "hi"}, Data: postID("2")}); reply != nil {
+	if reply := mustApply(t, ix, call{Func: "PostReply", Caller: alice, Args: []string{bob, "1", "1", "hi"}, Data: postID("2")}).reply; reply != nil {
 		t.Errorf("reply to the blocker = %+v, want none", reply)
 	}
 
 	mustApply(t, ix, call{Func: "Unblock", Caller: bob, Args: []string{alice}, Data: "\n\n"})
-	reply := mustApply(t, ix, call{Func: "PostReply", Caller: alice, Args: []string{bob, "1", "1", "hi again"}, Data: postID("3")})
+	reply := mustApply(t, ix, call{Func: "PostReply", Caller: alice, Args: []string{bob, "1", "1", "hi again"}, Data: postID("3")}).reply
 	if reply == nil || reply.RecipientAddr != bob {
 		t.Errorf("reply after unblocking = %+v, want recipient %s", reply, bob)
 	}
@@ -187,7 +187,7 @@ func TestReplyFromHiddenAccountIsNotNotified(t *testing.T) {
 	mustApply(t, ix, call{Func: "PostMessage", Caller: bob, Data: postID("1")})
 	mustApply(t, ix, call{Func: "HideAccount", Caller: alice, Args: []string{carol, "spam", ""}, Data: "\n\n"})
 
-	if reply := mustApply(t, ix, call{Func: "PostReply", Caller: carol, Args: []string{bob, "1", "1", "hi"}, Data: postID("2")}); reply != nil {
+	if reply := mustApply(t, ix, call{Func: "PostReply", Caller: carol, Args: []string{bob, "1", "1", "hi"}, Data: postID("2")}).reply; reply != nil {
 		t.Errorf("reply from a hidden account = %+v, want none", reply)
 	}
 }
@@ -202,6 +202,39 @@ func TestMalformedModerationCallsAreErrors(t *testing.T) {
 		{Func: "Ban", Caller: alice, Args: []string{bob}},
 		{Func: "HideAccount", Caller: alice},
 		{Func: "UnhideAccount", Caller: alice},
+	} {
+		if _, err := ix.apply(c); err == nil {
+			t.Errorf("apply(%+v): no error", c)
+		}
+	}
+}
+
+func TestReportPostIsStreamed(t *testing.T) {
+	ix := newIndex(testRealm)
+	const comment = "go away \"now\"\nplease é"
+	out := mustApply(t, ix, call{Func: "ReportPost", Caller: alice, Args: []string{bob, "1", "3", "harassment", comment}, Data: "\n\n"})
+
+	want := report{ReporterAddr: alice, Kind: "post", UserPostAddr: bob, ThreadID: "1", PostID: "3", Reason: "harassment", Comment: comment}
+	if out.report == nil || *out.report != want {
+		t.Errorf("report = %+v, want %+v", out.report, want)
+	}
+}
+
+func TestReportAccountIsStreamed(t *testing.T) {
+	ix := newIndex(testRealm)
+	out := mustApply(t, ix, call{Func: "ReportAccount", Caller: alice, Args: []string{bob, "spam", ""}, Data: "\n\n"})
+
+	want := report{ReporterAddr: alice, Kind: "account", UserPostAddr: bob, Reason: "spam"}
+	if out.report == nil || *out.report != want {
+		t.Errorf("report = %+v, want %+v", out.report, want)
+	}
+}
+
+func TestReportWithMissingArgsIsAnError(t *testing.T) {
+	ix := newIndex(testRealm)
+	for _, c := range []call{
+		{Func: "ReportPost", Caller: alice, Args: []string{bob, "1", "3", "spam"}},
+		{Func: "ReportAccount", Caller: alice, Args: []string{bob, "spam"}},
 	} {
 		if _, err := ix.apply(c); err == nil {
 			t.Errorf("apply(%+v): no error", c)

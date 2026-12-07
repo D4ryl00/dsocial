@@ -29,7 +29,8 @@ type indexerService struct {
 	graphQLClient graphql.Client
 	// nil until the past transactions are indexed.
 	index   atomic.Pointer[index]
-	replies *replyHub
+	replies *hub[*postReply]
+	reports *hub[*report]
 	// The last transaction which was indexed, kept across reconnections (only used by run).
 	lastSeen txPosition
 
@@ -55,7 +56,8 @@ func NewIndexerService(opts ...ServiceOption) (IndexerService, error) {
 		listen:        cfg.Listen,
 		realm:         cfg.Realm,
 		graphQLClient: graphql.NewClient(cfg.RemoteAddr, &http.Client{Timeout: time.Minute}),
-		replies:       newReplyHub(cfg.Logger),
+		replies:       newHub[*postReply](cfg.Logger, "StreamPostReply"),
+		reports:       newHub[*report](cfg.Logger, "StreamReport"),
 		ctx:           ctx,
 		closeFunc:     cancel,
 	}

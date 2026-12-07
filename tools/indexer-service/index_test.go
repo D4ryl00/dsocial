@@ -39,13 +39,13 @@ func equalIDs(a, b []uint64) bool {
 	return true
 }
 
-func mustApply(t *testing.T, ix *index, c call) *postReply {
+func mustApply(t *testing.T, ix *index, c call) effect {
 	t.Helper()
-	reply, err := ix.apply(c)
+	out, err := ix.apply(c)
 	if err != nil {
 		t.Fatalf("apply(%+v): %v", c, err)
 	}
-	return reply
+	return out
 }
 
 func TestHomePostsIncludeFollowedPostsAfterFollowing(t *testing.T) {
@@ -118,7 +118,7 @@ func TestHomePostsRange(t *testing.T) {
 func TestReplyToThreadGoesToTheThreadAuthor(t *testing.T) {
 	ix := newIndex(testRealm)
 	mustApply(t, ix, call{Func: "PostMessage", Caller: bob, Data: postID("1")})
-	reply := mustApply(t, ix, call{Func: "PostReply", Caller: alice, Args: []string{bob, "1", "1", "hi"}, Data: postID("2")})
+	reply := mustApply(t, ix, call{Func: "PostReply", Caller: alice, Args: []string{bob, "1", "1", "hi"}, Data: postID("2")}).reply
 
 	if reply == nil {
 		t.Fatal("no reply event")
@@ -133,7 +133,7 @@ func TestReplyToReplyGoesToTheReplyAuthor(t *testing.T) {
 	ix := newIndex(testRealm)
 	mustApply(t, ix, call{Func: "PostMessage", Caller: bob, Data: postID("1")})
 	mustApply(t, ix, call{Func: "PostReply", Caller: alice, Args: []string{bob, "1", "1", "hi"}, Data: postID("2")})
-	reply := mustApply(t, ix, call{Func: "PostReply", Caller: carol, Args: []string{bob, "1", "2", "hi alice"}, Data: postID("3")})
+	reply := mustApply(t, ix, call{Func: "PostReply", Caller: carol, Args: []string{bob, "1", "2", "hi alice"}, Data: postID("3")}).reply
 
 	if reply == nil || reply.RecipientAddr != alice {
 		t.Errorf("reply = %+v, want recipient %s", reply, alice)
@@ -142,7 +142,7 @@ func TestReplyToReplyGoesToTheReplyAuthor(t *testing.T) {
 
 func TestReplyToUnknownPostGoesToTheThreadOwner(t *testing.T) {
 	ix := newIndex(testRealm)
-	reply := mustApply(t, ix, call{Func: "PostReply", Caller: carol, Args: []string{bob, "1", "7", "hi"}, Data: postID("8")})
+	reply := mustApply(t, ix, call{Func: "PostReply", Caller: carol, Args: []string{bob, "1", "7", "hi"}, Data: postID("8")}).reply
 
 	if reply == nil || reply.RecipientAddr != bob {
 		t.Errorf("reply = %+v, want recipient %s", reply, bob)
@@ -165,8 +165,8 @@ func TestMalformedCallsAreErrors(t *testing.T) {
 
 func TestOtherCallsAreIgnored(t *testing.T) {
 	ix := newIndex(testRealm)
-	if reply, err := ix.apply(call{Func: "AddReaction", Caller: alice, Args: []string{bob, "1", "1", "0"}, Data: "(true bool)"}); reply != nil || err != nil {
-		t.Errorf("AddReaction: %+v, %v", reply, err)
+	if out, err := ix.apply(call{Func: "AddReaction", Caller: alice, Args: []string{bob, "1", "1", "0"}, Data: "(true bool)"}); out != (effect{}) || err != nil {
+		t.Errorf("AddReaction: %+v, %v", out, err)
 	}
 }
 

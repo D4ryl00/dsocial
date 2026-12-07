@@ -194,13 +194,19 @@ func (s *indexerService) applyTx(ix *index, messages []CallInfoMessagesTransacti
 		if !ok || msgCall.Pkg_path != s.realm {
 			continue
 		}
-		reply, err := ix.apply(call{Func: msgCall.Func, Caller: msgCall.Caller, Args: msgCall.Args, Data: response.Data})
+		out, err := ix.apply(call{Func: msgCall.Func, Caller: msgCall.Caller, Args: msgCall.Args, Data: response.Data})
 		if err != nil {
 			s.logger.Error("cannot index the call", zap.String("func", msgCall.Func), zap.Error(err))
 			continue
 		}
-		if reply != nil && isNew {
-			s.replies.publish(reply)
+		if !isNew {
+			continue
+		}
+		if out.reply != nil {
+			s.replies.publish(out.reply)
+		}
+		if out.report != nil {
+			s.reports.publish(out.report)
 		}
 	}
 }

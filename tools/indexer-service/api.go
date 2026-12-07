@@ -60,6 +60,34 @@ func (s *indexerService) StreamPostReply(ctx context.Context, req *connect.Reque
 	}
 }
 
+// StreamReport streams the new reports (each subscriber gets all of them).
+func (s *indexerService) StreamReport(ctx context.Context, req *connect.Request[api_gen.StreamReportRequest], stream *connect.ServerStream[api_gen.StreamReportResponse]) error {
+	reports, unsubscribe := s.reports.subscribe()
+	defer unsubscribe()
+
+	for {
+		select {
+		case <-ctx.Done():
+			return nil
+		case <-s.ctx.Done():
+			return connect.NewError(connect.CodeUnavailable, errors.New("the indexer is stopping"))
+		case r := <-reports:
+			if err := stream.Send(&api_gen.StreamReportResponse{
+				ReporterAddr: r.ReporterAddr,
+				Kind:         r.Kind,
+				UserPostAddr: r.UserPostAddr,
+				ThreadID:     r.ThreadID,
+				PostID:       r.PostID,
+				Reason:       r.Reason,
+				Comment:      r.Comment,
+			}); err != nil {
+				s.logger.Error("StreamReport returned error", zap.Error(err))
+				return err
+			}
+		}
+	}
+}
+
 // Hello is for debug purposes
 func (s *indexerService) Hello(ctx context.Context, req *connect.Request[api_gen.HelloRequest]) (*connect.Response[api_gen.HelloResponse], error) {
 	s.logger.Debug("Hello called")

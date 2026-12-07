@@ -139,6 +139,70 @@ export declare type StreamPostReplyResponse = Message<"land.gno.dsocial.indexers
 export declare const StreamPostReplyResponseSchema: GenMessage<StreamPostReplyResponse>;
 
 /**
+ * @generated from message land.gno.dsocial.indexerservice.v1.StreamReportRequest
+ */
+export declare type StreamReportRequest = Message<"land.gno.dsocial.indexerservice.v1.StreamReportRequest"> & {
+};
+
+/**
+ * Describes the message land.gno.dsocial.indexerservice.v1.StreamReportRequest.
+ * Use `create(StreamReportRequestSchema)` to create a new message.
+ */
+export declare const StreamReportRequestSchema: GenMessage<StreamReportRequest>;
+
+/**
+ * @generated from message land.gno.dsocial.indexerservice.v1.StreamReportResponse
+ */
+export declare type StreamReportResponse = Message<"land.gno.dsocial.indexerservice.v1.StreamReportResponse"> & {
+  /**
+   * @generated from field: string reporterAddr = 1;
+   */
+  reporterAddr: string;
+
+  /**
+   * "post" or "account".
+   *
+   * @generated from field: string kind = 2;
+   */
+  kind: string;
+
+  /**
+   * The reported post's user posts, or the reported account.
+   *
+   * @generated from field: string userPostAddr = 3;
+   */
+  userPostAddr: string;
+
+  /**
+   * The reported post, as in ReportPost (postID == threadID for a thread). Empty for an account.
+   *
+   * @generated from field: string threadID = 4;
+   */
+  threadID: string;
+
+  /**
+   * @generated from field: string postID = 5;
+   */
+  postID: string;
+
+  /**
+   * @generated from field: string reason = 6;
+   */
+  reason: string;
+
+  /**
+   * @generated from field: string comment = 7;
+   */
+  comment: string;
+};
+
+/**
+ * Describes the message land.gno.dsocial.indexerservice.v1.StreamReportResponse.
+ * Use `create(StreamReportResponseSchema)` to create a new message.
+ */
+export declare const StreamReportResponseSchema: GenMessage<StreamReportResponse>;
+
+/**
  * @generated from message land.gno.dsocial.indexerservice.v1.HelloRequest
  */
 export declare type HelloRequest = Message<"land.gno.dsocial.indexerservice.v1.HelloRequest"> & {
@@ -316,6 +380,16 @@ export declare const IndexerService: GenService<{
     methodKind: "server_streaming";
     input: typeof StreamPostReplyRequestSchema;
     output: typeof StreamPostReplyResponseSchema;
+  },
+  /**
+   * StreamReport returns a stream of the new reports (ReportPost and ReportAccount calls).
+   *
+   * @generated from rpc land.gno.dsocial.indexerservice.v1.IndexerService.StreamReport
+   */
+  streamReport: {
+    methodKind: "server_streaming";
+    input: typeof StreamReportRequestSchema;
+    output: typeof StreamReportResponseSchema;
   },
   /**
    * Hello is for debug purposes

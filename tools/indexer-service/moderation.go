@@ -108,3 +108,30 @@ func (ix *index) visible(p UserAndPostID) bool {
 func (ix *index) isBlocked(blocker, who string) bool {
 	return ix.blocks[blocker][who]
 }
+
+// report is a new report, see api_gen.StreamReportResponse.
+type report struct {
+	ReporterAddr string
+	Kind         string // "post" or "account"
+	UserPostAddr string // the reported post's user posts, or the reported account
+	ThreadID     string // empty for an account
+	PostID       string // empty for an account
+	Reason       string
+	Comment      string
+}
+
+// parseReport returns the report of a ReportPost(userPostsAddr, threadid, postid, reason, comment)
+// or ReportAccount(addr, reason, comment) call.
+func parseReport(c call) (*report, error) {
+	if c.Func == "ReportPost" {
+		if len(c.Args) < 5 {
+			return nil, fmt.Errorf("%s: expected 5 arguments, got %d", c.Func, len(c.Args))
+		}
+		return &report{ReporterAddr: c.Caller, Kind: "post", UserPostAddr: c.Args[0], ThreadID: c.Args[1], PostID: c.Args[2],
+			Reason: c.Args[3], Comment: c.Args[4]}, nil
+	}
+	if len(c.Args) < 3 {
+		return nil, fmt.Errorf("%s: expected 3 arguments, got %d", c.Func, len(c.Args))
+	}
+	return &report{ReporterAddr: c.Caller, Kind: "account", UserPostAddr: c.Args[0], Reason: c.Args[1], Comment: c.Args[2]}, nil
+}
