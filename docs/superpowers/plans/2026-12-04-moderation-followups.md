@@ -1,11 +1,20 @@
-# Moderation — follow-ups after plan 1 (library and realm)
+# Moderation — follow-ups after plans 1 (library and realm) and 2 (indexer)
 
-Plan 1 finished on 2026-12-04 (branch `feat/moderation`). What later plans must know, and what was knowingly left for later.
+Plan 1 finished on 2026-12-04 and plan 2 (`2026-12-07-moderation-indexer.md`) on 2026-12-07, both on branch `feat/moderation`. What later plans must know, and what was knowingly left for later.
 
-## For plan 2 (indexer and notifications)
+## Done in plan 2 (indexer)
 
-- `Block` unfollows in both directions: the indexer, which rebuilds the follow graph from realm calls, must apply it.
-- Reports to stream: library events `Reported{realm,reporter,target,reason}`; all library events carry `realm` = the embedding realm's path.
+- The indexer applies `Block` (follows end both ways), keeps hidden posts and accounts out of `GetHomePosts` (`nPosts` counts visible posts only), and does not stream a reply to an author who blocked the replier, nor a reply from a hidden account.
+- It reads realm **calls**, not chain events: a moderation act done through a contract authority (`ProposeAdminContract`, `SetModeratorsContract`) is not seen. For the beta every act is a `gnokey maketx call` on the realm.
+- The notification service is unchanged and does not push reports (decision D8a).
+
+## For the team's report bot (D8a)
+
+- `StreamReport` on the indexer (connect protocol, schema `tools/indexer-service/api/indexerservice.proto`): reporter, `kind` (`post` or `account`), target, reason, comment, and the report's `blockHeight`/`txIndex`.
+- Keep the last report's `blockHeight`/`txIndex` and send them back as `sinceHeight`/`sinceIndex` when reconnecting: the indexer replays every report after them, then streams the new ones, each once. Without a position, only new reports come.
+- Reconnect whenever the stream ends: a client too slow to read is cut off with `resource_exhausted`; the indexer answers `unavailable` while it starts.
+- After a chain reset (local or Berty gnodev only; onyx-1 is not reset), start again without a position: a saved one may be above every new report.
+- Checked end to end on a local gnodev on 2026-12-07 with `buf curl` (live report, replay from a position).
 
 ## For plan 3 (app)
 
@@ -17,6 +26,8 @@ Plan 1 finished on 2026-12-04 (branch `feat/moderation`). What later plans must 
 
 ## For plan 4 (onyx-1 deployment)
 
+- Run the tx-indexer and the dSocial indexer against onyx-1 (`-realm gno.land/r/nym-berty000/social`, the default); the report bot connects to that indexer.
+
 - The first admin **and** moderator is fixed in the realm source: Berty's account `g1qynsu9dwj9lq0m5fkje7jh6qy3md80ztqnshhm` (`initialAdmin`, decided by the user 2026-12-04), whatever key submits the package. Never deploy a tree where the integration patch replaced it with test1 (`make gno.integration` restores it; check `grep initialAdmin realm/moderation.gno` before deploying).
 - The realm path is `gno.land/r/nym-berty000/social` on every network (user's decision 2026-12-04): onyx-1, the Berty server, local gnodev. Deploy `gno.land/p/nym-berty000/moderation/v0` before the realm.
 - The Berty server (`tools/infra`, a gnodev) must be redeployed from this tree to serve the new path; its gnodev now loads `/dsocial/moderation` before `/dsocial/realm`. Posts made on the old `r/berty/social` do not move to the new path.
@@ -24,6 +35,8 @@ Plan 1 finished on 2026-12-04 (branch `feat/moderation`). What later plans must 
 - A contract proposed with `ProposeAdminContract` must be able to call every admin act it will need.
 
 ## Knowingly left for later
+
+- Pre-existing, found reading the realm during plan 2's end-to-end run (not reproduced): `follow` returns the global post counter, 0 before the chain's first post, also when it records the follow (the followed account has a `UserPosts` without posts, e.g. created by its own `Follow`). The indexer reads 0 as "not followed" and ignores it. Only possible on a chain without any post yet.
 
 - CI does not run `gno lint` (only `make gno.lint` locally).
 - A hidden account's own JSON lists (followers, following, home, `GetJsonUserPostsInfo`) still answer (addresses and counts, not hidden content).
