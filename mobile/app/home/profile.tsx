@@ -1,4 +1,4 @@
-import { Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
+import { Linking, Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
 import { router, useNavigation } from "expo-router";
 import { useEffect, useState } from "react";
 import { useGno } from "@gno/provider/gno-provider";
@@ -11,6 +11,7 @@ import {
   requestLoginForGnokeyMobile,
   selectAccount,
   selectIsGuest,
+  selectMyModeration,
   setProfileAccountName,
   useAppDispatch,
   useAppSelector,
@@ -35,6 +36,8 @@ import { useWorldChanged } from "@gno/demo/demo-provider";
 import { shortAddress } from "@gno/utils/format";
 import { ScreenHeader, HeaderBackButton } from "@gno/components/ui/screen-header";
 import { SettingsGroup, SettingsRow } from "@gno/components/ui/settings";
+import { termsGate } from "@gno/moderation/terms";
+import { mustAcceptTerms } from "@gno/moderation/state";
 import { PillButton } from "@gno/components/ui/pill-button";
 import { theme } from "@gno/styles/theme";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
@@ -52,6 +55,7 @@ export default function Page() {
 
   const account = useAppSelector(selectAccount);
   const guest = useAppSelector(selectIsGuest);
+  const myModeration = useAppSelector(selectMyModeration);
   const { gnonative } = useGno();
   const search = useSearch();
   const navigation = useNavigation();
@@ -244,6 +248,25 @@ export default function Page() {
               icon={<Ionicons name="list-outline" size={18} color={theme.colors.textSecondary} />}
               title="Logs"
               onPress={() => setModalVisible(true)}
+            />
+            <SettingsRow
+              icon={<Ionicons name="document-text-outline" size={18} color={theme.colors.textSecondary} />}
+              title="Terms of use"
+              onPress={() => router.navigate("/terms")}
+            />
+            {myModeration && mustAcceptTerms(myModeration) ? (
+              <SettingsRow
+                icon={<Ionicons name="create-outline" size={18} color={theme.colors.action} />}
+                tint={{ background: theme.colors.actionTint, foreground: theme.colors.action }}
+                title="Sign the terms of use"
+                onPress={() => void termsGate.request()}
+              />
+            ) : null}
+            <SettingsRow
+              icon={<Ionicons name="mail-outline" size={18} color={theme.colors.textSecondary} />}
+              title="Contact"
+              subtitle="contact@berty.tech"
+              onPress={() => void Linking.openURL("mailto:contact@berty.tech")}
             />
           </SettingsGroup>
 

@@ -20,6 +20,7 @@ import { UserAvatar } from "@gno/components/ui/user-avatar";
 import { Fab } from "@gno/components/ui/fab";
 import { PillButton } from "@gno/components/ui/pill-button";
 import { theme } from "@gno/styles/theme";
+import { TermsBanner } from "@gno/components/moderation/terms-banner";
 import { useNotificationContext } from "@gno/provider/notification-provider";
 
 export default function Page() {
@@ -120,6 +121,7 @@ export default function Page() {
           </GuideTarget>
         }
       />
+      <TermsBanner />
       {network.indexer || demo ? (
         <FeedView
           onPress={onPress}
