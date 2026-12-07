@@ -3,7 +3,7 @@ import { Keyboard, Pressable, StyleSheet, Text, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { PillButton } from "@gno/components/ui/pill-button";
 import { TopOverlay } from "@gno/components/demo/top-overlay";
-import { acceptTermsTx, loadModeration, selectAccount, selectTerms, useAppDispatch, useAppSelector } from "@gno/redux";
+import { acceptTermsTx, selectAccount, selectTerms, useAppSelector } from "@gno/redux";
 import { useWalletTx } from "@gno/hooks/use-wallet-tx";
 import { termsGate } from "@gno/moderation/terms";
 import { theme } from "@gno/styles/theme";
@@ -20,19 +20,13 @@ export function TermsSheet() {
   const open = useSyncExternalStore(termsGate.subscribe, termsGate.isOpen);
   const terms = useAppSelector(selectTerms);
   const account = useAppSelector(selectAccount);
-  const dispatch = useAppDispatch();
   const insets = useSafeAreaInsets();
 
+  // The waiting actions go on without checking the terms again; the state (the acceptance, or terms which changed
+  // on chain after a refusal) is loaded again meanwhile, see moderationReloader.
   const acceptTx = useWalletTx(
-    async () => {
-      await dispatch(loadModeration());
-      termsGate.answer(true);
-    },
-    async () => {
-      // The hash might be stale (the terms changed on chain): read the terms again for next time.
-      await dispatch(loadModeration());
-      termsGate.answer(false);
-    }
+    () => termsGate.answer(true),
+    () => termsGate.answer(false)
   );
 
   // The keyboard's window would cover the sheet.

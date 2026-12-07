@@ -3,6 +3,7 @@ import { Provider } from "react-redux";
 import { configureStore } from "@reduxjs/toolkit";
 import { accountSlice, profileSlice, replySlice, linkingSlice, feedbackSlice, moderationSlice, switchNetwork } from "./features";
 import { feedbackReporter } from "./middleware/feedback-reporter";
+import { moderationReloader } from "./middleware/moderation-reloader";
 import { GnoNativeApi } from "@gnolang/gnonative";
 import { useGno } from "@gno/provider/gno-provider";
 import { useSearch, UseSearchReturnType } from "@gno/hooks/use-search";
@@ -77,7 +78,7 @@ const ReduxProvider: React.FC<Props> = ({ children }) => {
               userCache,
             },
           },
-        }).concat(feedbackReporter),
+        }).concat(feedbackReporter, moderationReloader),
     });
     setStore(storeInstance)
     // eslint-disable-next-line react-hooks/exhaustive-deps

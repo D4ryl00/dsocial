@@ -39,13 +39,9 @@ export const useWalletTx = (onCommitted: () => void, onFailed?: () => void) => {
     } else if (status === "committed" || status === "failed") {
       setRequestState(undefined);
       setPending(false);
-      if (status === "committed") {
-        // The transaction might have changed the account's moderation state (accepted terms, a block…).
-        dispatch(loadModeration());
-        onCommitted();
-      } else {
-        onFailed?.();
-      }
+      // The moderation state is loaded again on either outcome, see moderationReloader.
+      if (status === "committed") onCommitted();
+      else onFailed?.();
     }
   }, [status]);
 
@@ -70,15 +66,24 @@ export const useWalletTx = (onCommitted: () => void, onFailed?: () => void) => {
     if (gate === "none") return true;
     const read = () => store.getState().moderation;
     let { support, me } = read();
+    let fresh = false;
     // Not known yet (the first load is still running, or failed): ask now.
     if (support === "unknown" || (support === "supported" && !me)) {
       await dispatch(loadModeration());
       ({ support, me } = read());
+      fresh = true;
     }
     // An old realm, or still unknown: the realm enforces its own rules anyway.
     if (support !== "supported" || !me) return true;
 
-    const ban = gate === "write" ? activeBan(me, new Date()) : undefined;
+    let ban = gate === "write" ? activeBan(me, new Date()) : undefined;
+    // The ban might be over (lifted early): ask the realm again before refusing.
+    if (ban && !fresh) {
+      await dispatch(loadModeration());
+      ({ support, me } = read());
+      if (support !== "supported" || !me) return true;
+      ban = activeBan(me, new Date());
+    }
     if (ban) {
       dispatch(reportFeedback("error", banMessage(ban)));
       return false;
