@@ -1,7 +1,7 @@
 import React, { useEffect, useState } from "react";
 import { Provider } from "react-redux";
 import { configureStore } from "@reduxjs/toolkit";
-import { accountSlice, profileSlice, replySlice, linkingSlice, feedbackSlice, switchNetwork } from "./features";
+import { accountSlice, profileSlice, replySlice, linkingSlice, feedbackSlice, moderationSlice, switchNetwork } from "./features";
 import { feedbackReporter } from "./middleware/feedback-reporter";
 import { GnoNativeApi } from "@gnolang/gnonative";
 import { useGno } from "@gno/provider/gno-provider";
@@ -30,6 +30,7 @@ const reducer = {
   [profileSlice.reducerPath]: resetOnNetworkSwitch(profileSlice.reducer),
   [replySlice.reducerPath]: resetOnNetworkSwitch(replySlice.reducer),
   [linkingSlice.reducerPath]: resetOnNetworkSwitch(linkingSlice.reducer),
+  [moderationSlice.reducerPath]: resetOnNetworkSwitch(moderationSlice.reducer),
   [feedbackSlice.reducerPath]: feedbackSlice.reducer,
 }
 

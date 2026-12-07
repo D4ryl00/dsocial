@@ -1,0 +1,116 @@
+import { createSelector, createSlice } from "@reduxjs/toolkit";
+import { ErrCode, errDetailOf, GnoNativeApi } from "@gnolang/gnonative";
+import { createAppAsyncThunk } from "../utils/async-thunk";
+import { makeCallTx } from "./linkingSlice";
+import { browsedAsGuest, logedOut, loggedIn } from "./accountSlice";
+import { RootState, ThunkExtra } from "redux/redux-provider";
+import { getActiveNetwork } from "@gno/utils/network-store";
+import { buildQuery, parseQEvalJson, parseQEvalString } from "@gno/utils/realm-queries";
+import { EMBEDDED_TERMS } from "@gno/constants/terms";
+import { ModerationState, parseModerationState } from "@gno/moderation/state";
+import { EMPTY_VIEWER, Viewer } from "@gno/moderation/filter";
+import { chooseTerms, Terms } from "@gno/moderation/terms";
+
+export type ModerationSupport = "unknown" | "supported" | "unsupported";
+
+export interface ModerationSliceState {
+  /** Whether the network's realm has the moderation functions (an old dev network doesn't). */
+  support: ModerationSupport;
+  /** The signed-in account's state; undefined for a guest, or until loaded. */
+  me?: ModerationState;
+  /** The terms the realm enforces, to show and sign. */
+  terms: Terms;
+}
+
+const initialState: ModerationSliceState = {
+  support: "unknown",
+  me: undefined,
+  terms: EMBEDDED_TERMS,
+};
+
+type Loaded =
+  | { support: "supported"; terms: Terms; me?: ModerationState }
+  | { support: "unsupported" }
+  // The account changed during the queries: the answer is someone else's.
+  | { stale: true };
+
+/**
+ * Load the current terms and the signed-in account's moderation state. A realm without the moderation functions
+ * makes the support "unsupported"; any other failure leaves the state as it was (and isn't reported, see SILENT).
+ */
+export const loadModeration = createAppAsyncThunk<Loaded, void, ThunkExtra>("moderation/load", async (_, thunkAPI) => {
+  const gnonative = thunkAPI.extra.gnonative as GnoNativeApi;
+  const realm = getActiveNetwork().realm;
+  const accountOf = () => (thunkAPI.getState() as RootState).account;
+  const { account, guest } = accountOf();
+  const bech32 = account && !guest ? account.bech32 : undefined;
+
+  try {
+    const hash = parseQEvalString(await gnonative.qEval(realm, buildQuery({ fn: "GetTermsHash" })));
+    const terms = await chooseTerms(EMBEDDED_TERMS, hash, async () =>
+      parseQEvalString(await gnonative.qEval(realm, buildQuery({ fn: "GetTermsText" })))
+    );
+    const me = bech32
+      ? parseModerationState(parseQEvalJson(await gnonative.qEval(realm, buildQuery({ fn: "GetJsonModerationState", address: bech32 }))))
+      : undefined;
+    const now = accountOf();
+    if ((now.account && !now.guest ? now.account.bech32 : undefined) !== bech32) return { stale: true };
+    return { support: "supported", terms, me };
+  } catch (error) {
+    if (errDetailOf(error)?.code === ErrCode.ErrChainRejected) return { support: "unsupported" };
+    throw error;
+  }
+});
+
+interface AcceptTermsTxParams {
+  hash: string;
+  callerAddressBech32: string;
+}
+
+export const acceptTermsTx = createAppAsyncThunk<string, AcceptTermsTxParams, ThunkExtra>(
+  "moderation/acceptTerms",
+  ({ hash, callerAddressBech32 }) => makeCallTx({ fnc: "AcceptTerms", args: [["hash", hash]], callerAddressBech32 })
+);
+
+export const moderationSlice = createSlice({
+  name: "moderation",
+  initialState,
+  reducers: {},
+  extraReducers(builder) {
+    builder.addCase(loadModeration.fulfilled, (state, action) => {
+      const p = action.payload;
+      if ("stale" in p) return;
+      state.support = p.support;
+      if (p.support === "supported") {
+        state.terms = p.terms;
+        state.me = p.me;
+      } else {
+        state.me = undefined;
+      }
+    });
+    builder.addCase(loadModeration.rejected, (_, action) => {
+      console.log("loadModeration failed: %s", action.error.message);
+    });
+    // Another account: its state is loaded again (see HomeLayout).
+    const forget = (state: ModerationSliceState) => {
+      state.me = undefined;
+    };
+    builder.addCase(loggedIn.fulfilled, forget);
+    builder.addCase(browsedAsGuest.fulfilled, forget);
+    builder.addCase(logedOut, forget);
+  },
+  selectors: {
+    selectModerationSupported: (state) => state.support === "supported",
+    selectMyModeration: (state) => state.me,
+    selectTerms: (state) => state.terms,
+  },
+});
+
+export const { selectModerationSupported, selectMyModeration, selectTerms } = moderationSlice.selectors;
+
+/** What the signed-in viewer filters out. The same object while their state is unchanged (filter.ts memoizes on it). */
+export const selectViewer: (state: RootState) => Viewer = createSelector(
+  [(state: RootState) => state.moderation.me, (state: RootState) => state.moderation.support, (state: RootState) => state.account.guest],
+  (me, support, guest): Viewer =>
+    guest || support !== "supported" || !me ? EMPTY_VIEWER : { blocks: me.blocks, muted: me.muted, reported: me.reported }
+);
