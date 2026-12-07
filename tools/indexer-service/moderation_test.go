@@ -90,3 +90,121 @@ func TestBlockMissingAddrIsAnError(t *testing.T) {
 		}
 	}
 }
+
+func TestHiddenThreadLeavesAndComesBack(t *testing.T) {
+	ix := newIndex(testRealm)
+	mustApply(t, ix, call{Func: "Follow", Caller: alice, Args: []string{bob}, Data: postID("1")})
+	for _, id := range []string{"2", "3", "4"} {
+		mustApply(t, ix, call{Func: "PostMessage", Caller: bob, Data: postID(id)})
+	}
+	mustApply(t, ix, call{Func: "HidePost", Caller: carol, Args: []string{bob, "3", "3", "spam", ""}, Data: "\n\n"})
+
+	for _, addr := range []string{alice, bob} {
+		if got := homeIDs(t, ix, addr); !equalIDs(got, []uint64{2, 4}) {
+			t.Errorf("%s's home posts = %v, want [2 4]", addr, got)
+		}
+	}
+	if n, posts := ix.homePosts(alice, 1, 2); n != 2 || len(posts) != 1 || posts[0].PostID != 4 {
+		t.Errorf("homePosts(alice, 1, 2) = %d, %+v, want 2 and post 4", n, posts)
+	}
+
+	mustApply(t, ix, call{Func: "UnhidePost", Caller: carol, Args: []string{bob, "3", "3", ""}, Data: "\n\n"})
+	for _, addr := range []string{alice, bob} {
+		if got := homeIDs(t, ix, addr); !equalIDs(got, []uint64{2, 3, 4}) {
+			t.Errorf("%s's home posts after unhiding = %v, want [2 3 4]", addr, got)
+		}
+	}
+}
+
+func TestHidePostIdsAreNormalised(t *testing.T) {
+	ix := newIndex(testRealm)
+	mustApply(t, ix, call{Func: "PostMessage", Caller: bob, Data: postID("2")})
+	mustApply(t, ix, call{Func: "HidePost", Caller: carol, Args: []string{bob, "02", "02", "spam", ""}, Data: "\n\n"})
+
+	if got := homeIDs(t, ix, bob); len(got) != 0 {
+		t.Errorf("bob's home posts = %v, want none", got)
+	}
+}
+
+func TestHiddenReplyDoesNotTouchTheFeed(t *testing.T) {
+	ix := newIndex(testRealm)
+	mustApply(t, ix, call{Func: "PostMessage", Caller: bob, Data: postID("1")})
+	mustApply(t, ix, call{Func: "HidePost", Caller: carol, Args: []string{bob, "1", "5", "spam", ""}, Data: "\n\n"})
+
+	if got := homeIDs(t, ix, bob); !equalIDs(got, []uint64{1}) {
+		t.Errorf("bob's home posts = %v, want [1]", got)
+	}
+}
+
+func TestHiddenAccountLeavesEveryFeed(t *testing.T) {
+	ix := newIndex(testRealm)
+	mustApply(t, ix, call{Func: "Follow", Caller: alice, Args: []string{bob}, Data: postID("1")})
+	mustApply(t, ix, call{Func: "Follow", Caller: carol, Args: []string{bob}, Data: postID("1")})
+	mustApply(t, ix, call{Func: "Follow", Caller: carol, Args: []string{alice}, Data: postID("1")})
+	mustApply(t, ix, call{Func: "PostMessage", Caller: bob, Data: postID("2")})
+	mustApply(t, ix, call{Func: "RepostThread", Caller: alice, Args: []string{bob, "2", "look"}, Data: postID("3")})
+	mustApply(t, ix, call{Func: "HideAccount", Caller: carol, Args: []string{bob, "spam", ""}, Data: "\n\n"})
+
+	if got := homeIDs(t, ix, alice); !equalIDs(got, []uint64{3}) {
+		t.Errorf("alice's home posts = %v, want [3]: her repost stays", got)
+	}
+	if got := homeIDs(t, ix, carol); !equalIDs(got, []uint64{3}) {
+		t.Errorf("carol's home posts = %v, want [3]", got)
+	}
+
+	mustApply(t, ix, call{Func: "UnhideAccount", Caller: carol, Args: []string{bob, ""}, Data: "\n\n"})
+	if got := homeIDs(t, ix, carol); !equalIDs(got, []uint64{2, 3}) {
+		t.Errorf("carol's home posts after unhiding = %v, want [2 3]", got)
+	}
+}
+
+func TestPermanentBanHidesAndUnbanKeepsHidden(t *testing.T) {
+	ix := newIndex(testRealm)
+	mustApply(t, ix, call{Func: "PostMessage", Caller: bob, Data: postID("1")})
+	mustApply(t, ix, call{Func: "PostMessage", Caller: carol, Data: postID("2")})
+
+	mustApply(t, ix, call{Func: "Ban", Caller: alice, Args: []string{bob, "-1", "spam", ""}, Data: "\n\n"})
+	if got := homeIDs(t, ix, bob); len(got) != 0 {
+		t.Errorf("bob's home posts after a permanent ban = %v, want none", got)
+	}
+	mustApply(t, ix, call{Func: "Unban", Caller: alice, Args: []string{bob, ""}, Data: "\n\n"})
+	if got := homeIDs(t, ix, bob); len(got) != 0 {
+		t.Errorf("bob's home posts after unbanning = %v, want none: still hidden", got)
+	}
+	mustApply(t, ix, call{Func: "UnhideAccount", Caller: alice, Args: []string{bob, ""}, Data: "\n\n"})
+	if got := homeIDs(t, ix, bob); !equalIDs(got, []uint64{1}) {
+		t.Errorf("bob's home posts after unhiding = %v, want [1]", got)
+	}
+
+	mustApply(t, ix, call{Func: "Ban", Caller: alice, Args: []string{carol, "86400", "spam", ""}, Data: "\n\n"})
+	if got := homeIDs(t, ix, carol); !equalIDs(got, []uint64{2}) {
+		t.Errorf("carol's home posts after a timed ban = %v, want [2]", got)
+	}
+}
+
+func TestReplyFromHiddenAccountIsNotNotified(t *testing.T) {
+	ix := newIndex(testRealm)
+	mustApply(t, ix, call{Func: "PostMessage", Caller: bob, Data: postID("1")})
+	mustApply(t, ix, call{Func: "HideAccount", Caller: alice, Args: []string{carol, "spam", ""}, Data: "\n\n"})
+
+	if reply := mustApply(t, ix, call{Func: "PostReply", Caller: carol, Args: []string{bob, "1", "1", "hi"}, Data: postID("2")}); reply != nil {
+		t.Errorf("reply from a hidden account = %+v, want none", reply)
+	}
+}
+
+func TestMalformedModerationCallsAreErrors(t *testing.T) {
+	ix := newIndex(testRealm)
+	for _, c := range []call{
+		{Func: "HidePost", Caller: alice, Args: []string{bob, "1"}},
+		{Func: "HidePost", Caller: alice, Args: []string{bob, "x", "1", "spam", ""}},
+		{Func: "UnhidePost", Caller: alice, Args: []string{bob, "1", "y", ""}},
+		{Func: "Ban", Caller: alice, Args: []string{bob, "x", "spam", ""}},
+		{Func: "Ban", Caller: alice, Args: []string{bob}},
+		{Func: "HideAccount", Caller: alice},
+		{Func: "UnhideAccount", Caller: alice},
+	} {
+		if _, err := ix.apply(c); err == nil {
+			t.Errorf("apply(%+v): no error", c)
+		}
+	}
+}

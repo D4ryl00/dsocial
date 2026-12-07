@@ -48,15 +48,20 @@ type index struct {
 	userPosts map[string]*UserPosts      // user's address -> *UserPosts
 	authors   map[uint64]string          // post ID (a global counter in the realm) -> author's address
 	blocks    map[string]map[string]bool // blocker's address -> the addresses they block
+	// Content keys (see contentKey) and accounts hidden by the moderators.
+	hiddenContent  map[string]bool
+	hiddenAccounts map[string]bool
 }
 
 // newIndex returns an empty index of the calls to the realm at the path realm.
 func newIndex(realm string) *index {
 	return &index{
-		postIDSuffix: " " + realm + ".PostID)",
-		userPosts:    make(map[string]*UserPosts),
-		authors:      make(map[uint64]string),
-		blocks:       make(map[string]map[string]bool),
+		postIDSuffix:   " " + realm + ".PostID)",
+		userPosts:      make(map[string]*UserPosts),
+		authors:        make(map[uint64]string),
+		blocks:         make(map[string]map[string]bool),
+		hiddenContent:  make(map[string]bool),
+		hiddenAccounts: make(map[string]bool),
 	}
 }
 
@@ -137,8 +142,8 @@ func (ix *index) apply(c call) (*postReply, error) {
 			}
 		}
 		// The realm refuses a reply to a post whose author blocks the caller: guard the
-		// notification anyway.
-		if ix.isBlocked(recipient, c.Caller) {
+		// notification anyway. A hidden account's reply is not shown: don't notify it either.
+		if ix.isBlocked(recipient, c.Caller) || ix.hiddenAccounts[c.Caller] {
 			return nil, nil
 		}
 
@@ -158,7 +163,8 @@ func (ix *index) apply(c call) (*postReply, error) {
 	}
 }
 
-// homePosts returns the number of home posts of userAddr and a copy of those in [start, end).
+// homePosts returns the number of visible home posts of userAddr and a copy of those in [start,
+// end). Hidden posts and the posts of hidden accounts are left out.
 func (ix *index) homePosts(userAddr string, start, end uint64) (int, []UserAndPostID) {
 	ix.mu.RLock()
 	defer ix.mu.RUnlock()
@@ -167,14 +173,20 @@ func (ix *index) homePosts(userAddr string, start, end uint64) (int, []UserAndPo
 	if !ok {
 		return 0, nil
 	}
-	n := uint64(len(userPosts.homePosts))
+	var visible []UserAndPostID
+	for _, p := range userPosts.homePosts {
+		if ix.visible(p) {
+			visible = append(visible, p)
+		}
+	}
+	n := uint64(len(visible))
 	if end > n {
 		end = n
 	}
 	if start >= end {
 		return int(n), nil
 	}
-	return int(n), append([]UserAndPostID(nil), userPosts.homePosts[start:end]...)
+	return int(n), visible[start:end]
 }
 
 // parsePostID parses the result of a realm function which returns a PostID.

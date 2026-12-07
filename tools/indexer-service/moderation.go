@@ -1,6 +1,9 @@
 package main
 
-import "fmt"
+import (
+	"fmt"
+	"strconv"
+)
 
 // applyModeration applies a moderation call of the realm. It reports whether the call is one; the
 // caller holds the lock.
@@ -34,8 +37,71 @@ func (ix *index) applyModeration(c call) (handled bool, err error) {
 		}
 		delete(ix.blocks[c.Caller], c.Args[0])
 		return true, nil
+
+	case "HidePost", "UnhidePost":
+		// HidePost(userPostsAddr, threadid, postid, reason, note), UnhidePost(userPostsAddr, threadid, postid, note)
+		if len(c.Args) < 3 {
+			return true, fmt.Errorf("%s: expected at least 3 arguments, got %d", c.Func, len(c.Args))
+		}
+		threadID, err := strconv.ParseUint(c.Args[1], 10, 64)
+		if err != nil {
+			return true, fmt.Errorf("%s: threadid: %w", c.Func, err)
+		}
+		postID, err := strconv.ParseUint(c.Args[2], 10, 64)
+		if err != nil {
+			return true, fmt.Errorf("%s: postid: %w", c.Func, err)
+		}
+		key := contentKey(c.Args[0], threadID, postID)
+		if c.Func == "HidePost" {
+			ix.hiddenContent[key] = true
+		} else {
+			delete(ix.hiddenContent, key)
+		}
+		return true, nil
+
+	case "HideAccount", "UnhideAccount":
+		// HideAccount(addr, reason, note), UnhideAccount(addr, note)
+		if len(c.Args) < 1 {
+			return true, fmt.Errorf("%s: missing addr", c.Func)
+		}
+		if c.Func == "HideAccount" {
+			ix.hiddenAccounts[c.Args[0]] = true
+		} else {
+			delete(ix.hiddenAccounts, c.Args[0])
+		}
+		return true, nil
+
+	case "Ban":
+		// Ban(addr, seconds, reason, note): a permanent ban (-1) hides the account.
+		if len(c.Args) < 2 {
+			return true, fmt.Errorf("%s: expected at least 2 arguments, got %d", c.Func, len(c.Args))
+		}
+		seconds, err := strconv.ParseInt(c.Args[1], 10, 64)
+		if err != nil {
+			return true, fmt.Errorf("%s: seconds: %w", c.Func, err)
+		}
+		if seconds == -1 {
+			ix.hiddenAccounts[c.Args[0]] = true
+		}
+		return true, nil
+
+	case "Unban":
+		// Unban never unhides: UnhideAccount does.
+		return true, nil
 	}
 	return false, nil
+}
+
+// contentKey is the realm's moderation id of a post: "<userPostsAddr>/<threadID>/<postID>", a
+// thread's postID being its threadID.
+func contentKey(userPostsAddr string, threadID, postID uint64) string {
+	return userPostsAddr + "/" + strconv.FormatUint(threadID, 10) + "/" + strconv.FormatUint(postID, 10)
+}
+
+// visible reports whether the home post p is neither hidden nor from a hidden account. The caller
+// holds the lock.
+func (ix *index) visible(p UserAndPostID) bool {
+	return !ix.hiddenAccounts[p.UserPostAddr] && !ix.hiddenContent[contentKey(p.UserPostAddr, p.PostID, p.PostID)]
 }
 
 // isBlocked reports whether blocker blocks who. The caller holds the lock.
