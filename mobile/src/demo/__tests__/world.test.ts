@@ -293,3 +293,80 @@ test("unknown function throws", () => {
   const { world } = setup();
   assert.throws(() => world.apply(call("Nope", []), world.me), /unknown function Nope/);
 });
+
+test("the demo account has accepted the terms", () => {
+  const { world } = setup();
+  const s = world.moderationState(world.me);
+  assert.equal(s.accepted, true);
+  assert.equal(s.terms_enabled, true);
+  assert.equal(s.banned, false);
+  assert.equal(world.moderationState(addr("maya_lin")).accepted, false);
+});
+
+test("block ends follows both ways", () => {
+  const { world, events } = setup();
+  const x = addr("maya_lin");
+  assert.ok(world.follows(world.me, x) && world.follows(x, world.me));
+  events.length = 0;
+  world.apply(call("Block", [["addr", x]]), world.me);
+  assert.deepEqual(events, [{ kind: "changed" }]);
+  assert.ok(!world.follows(world.me, x));
+  assert.ok(!world.follows(x, world.me));
+  assert.deepEqual(world.moderationState(world.me).blocks, [x]);
+  world.apply(call("Unblock", [["addr", x]]), world.me);
+  assert.deepEqual(world.moderationState(world.me).blocks, []);
+  assert.throws(() => world.apply(call("Unblock", [["addr", x]]), world.me), /moderation: not blocked/);
+  assert.throws(() => world.apply(call("Block", [["addr", world.me]]), world.me), /moderation: cannot block yourself/);
+});
+
+test("no follow-back from a blocked account", () => {
+  const { world } = setup();
+  const x = addr("kenji_m");
+  world.apply(call("Block", [["addr", x]]), world.me);
+  world.apply(call("Follow", [["followedAddr", x]]), world.me);
+  assert.ok(world.follows(world.me, x));
+  assert.ok(!world.follows(x, world.me));
+});
+
+test("mute", () => {
+  const { world } = setup();
+  world.apply(call("Mute", [["word", "  Cat "]]), world.me);
+  assert.deepEqual(world.moderationState(world.me).muted, ["cat"]);
+  assert.throws(() => world.apply(call("Mute", [["word", "cat"]]), world.me), /moderation: /);
+  assert.throws(() => world.apply(call("Mute", [["word", "   "]]), world.me), /moderation: /);
+  assert.throws(() => world.apply(call("Mute", [["word", "x".repeat(51)]]), world.me), /moderation: /);
+  world.apply(call("Unmute", [["word", "cat"]]), world.me);
+  assert.deepEqual(world.moderationState(world.me).muted, []);
+  assert.throws(() => world.apply(call("Unmute", [["word", "cat"]]), world.me), /moderation: word is not muted/);
+});
+
+test("report", () => {
+  const { world } = setup();
+  const maya = addr("maya_lin");
+  const t = world.threadPosts(maya, 0, 0, 0, 1).posts[0].post;
+  const args = (reason: string, comment: string): [string, string][] => [
+    ["userPostsAddr", maya],
+    ["threadid", String(t.id)],
+    ["postid", String(t.id)],
+    ["reason", reason],
+    ["comment", comment],
+  ];
+  world.apply(call("ReportPost", args("spam", "")), world.me);
+  world.apply(call("ReportAccount", [["addr", maya], ["reason", "harassment"], ["comment", "x"]]), world.me);
+  assert.deepEqual(world.moderationState(world.me).reported, [`content:${maya}/${t.id}/${t.id}`, `account:${maya}`]);
+  assert.throws(() => world.apply(call("ReportPost", args("other", "")), world.me), /moderation: /);
+  assert.throws(() => world.apply(call("ReportPost", args("nope", "")), world.me), /moderation: invalid reason/);
+  assert.throws(
+    () => world.apply(call("ReportAccount", [["addr", maya], ["reason", "other"], ["comment", " "]]), world.me),
+    /moderation: /
+  );
+});
+
+test("AcceptTerms", () => {
+  const { world } = setup();
+  const other = addr("maya_lin");
+  assert.throws(() => world.apply(call("AcceptTerms", [["hash", "stale"]]), other), /moderation: /);
+  assert.equal(world.moderationState(other).accepted, false);
+  world.apply(call("AcceptTerms", [["hash", world.termsHash()]]), other);
+  assert.equal(world.moderationState(other).accepted, true);
+});

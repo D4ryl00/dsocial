@@ -21,10 +21,19 @@ const samples: RealmQuery[] = [
   { fn: "GetJsonFollowing", address: ADDR, start: 0, end: 1000 },
   { fn: "ResolveAddressName", address: ADDR },
   { fn: "GetAvatar", address: ADDR, fallback: DEFAULT_AVATAR },
+  { fn: "GetTermsText" },
+  { fn: "GetTermsHash" },
+  { fn: "GetJsonModerationState", address: ADDR },
 ];
 
 test("round-trips every query", () => {
   for (const q of samples) assert.deepEqual(parseQuery(buildQuery(q)), q, buildQuery(q));
+});
+
+test("builds the moderation reads", () => {
+  assert.equal(buildQuery({ fn: "GetTermsText" }), "GetTermsText()");
+  assert.equal(buildQuery({ fn: "GetTermsHash" }), "GetTermsHash()");
+  assert.equal(buildQuery({ fn: "GetJsonModerationState", address: ADDR }), `GetJsonModerationState("${ADDR}")`);
 });
 
 test("builds today's exact strings", () => {

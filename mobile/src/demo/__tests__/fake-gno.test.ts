@@ -3,6 +3,8 @@ import assert from "node:assert/strict";
 import { createWorld, type Scheduler } from "../world.ts";
 import { createFakeGno } from "../fake-gno.ts";
 import { createFakeIndexer } from "../fake-indexer.ts";
+import { EMBEDDED_TERMS } from "../../constants/terms.ts";
+import { parseModerationState } from "../../moderation/state.ts";
 import { SEED_ACCOUNTS, SEED_POSTS, DEMO_NAME } from "../seed.ts";
 import {
   buildQuery,
@@ -120,4 +122,15 @@ test("the fake is not a thenable", async () => {
   const { gno } = setup();
   assert.equal((gno as any).then, undefined);
   assert.equal(await Promise.resolve(gno), gno);
+});
+
+test("moderation reads in the realm format", async () => {
+  const { world, gno } = setup();
+  assert.equal(parseQEvalString(await gno.qEval(REALM, buildQuery({ fn: "GetTermsHash" }))), EMBEDDED_TERMS.hash);
+  assert.equal(parseQEvalString(await gno.qEval(REALM, buildQuery({ fn: "GetTermsText" }))), EMBEDDED_TERMS.text);
+  const state = parseModerationState(
+    parseQEvalJson(await gno.qEval(REALM, buildQuery({ fn: "GetJsonModerationState", address: world.me })))
+  );
+  assert.equal(state.accepted, true);
+  assert.equal(state.termsEnabled, true);
 });

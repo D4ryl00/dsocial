@@ -45,6 +45,12 @@ const answer = (world: World, pkg: string, q: RealmQuery): string => {
       return json(world.followers(q.address, q.start, q.end));
     case "GetJsonFollowing":
       return json(world.following(q.address, q.start, q.end));
+    case "GetTermsText":
+      return asQEval(world.termsText());
+    case "GetTermsHash":
+      return asQEval(world.termsHash());
+    case "GetJsonModerationState":
+      return json(world.moderationState(q.address));
   }
 };
 

@@ -3,6 +3,9 @@
 // Nothing moves by itself: only the scripted reactions to the user's own actions (spec §6.3). Imports nothing from
 // React Native, for Node's test runner.
 import { DEMO_NAME, SEED_ACCOUNTS, SEED_FOLLOWS, SEED_POSTS, WELCOME_REPLY } from "./seed.ts";
+import { EMBEDDED_TERMS } from "../constants/terms.ts";
+import { checkReport, normalizeWord, type ReasonKey } from "../moderation/reasons.ts";
+import { accountKey, contentKey } from "../moderation/filter.ts";
 import { PROFILE_REALM, type UserAndPostID } from "../utils/realm-queries.ts";
 
 /** The same as HASHTAG_PATTERN in src/utils/rich-text.ts (which a test checks), itself the realm's parseHashtags. */
@@ -107,6 +110,17 @@ export function createWorld({ now, scheduler, realm }: { now: () => Date; schedu
   let welcome: (() => void) | undefined;
   const followedBack = new Set<string>();
   const gnoddedThreads = new Set<string>();
+
+  /** Moderation, per account: who accepted the terms, blocks, muted words, reports (in insertion order). */
+  const acceptedTerms = new Set<string>([me]);
+  const blocked = new Map<string, Set<string>>();
+  const mutedWords = new Map<string, string[]>();
+  const reports = new Map<string, Set<string>>();
+  const setOf = (m: Map<string, Set<string>>, a: string): Set<string> => {
+    let s = m.get(a);
+    if (!s) m.set(a, (s = new Set()));
+    return s;
+  };
 
   const emit = (e: WorldEvent) => listeners.forEach((f) => f(e));
 
@@ -224,6 +238,15 @@ export function createWorld({ now, scheduler, realm }: { now: () => Date; schedu
         from,
         log.filter((p) => p.owner !== to)
       );
+  };
+
+  const REASONS_OK: readonly string[] = ["illegal", "violence", "harassment", "hate", "sexual", "privacy", "spam", "copyright", "other"];
+  const checkedReport = (call: WorldCall): { reason: string } => {
+    const reason = arg(call, "reason");
+    if (!REASONS_OK.includes(reason)) throw new Error("moderation: invalid reason");
+    const error = checkReport(reason as ReasonKey, arg(call, "comment"));
+    if (error) throw new Error(`moderation: ${error}`);
+    return { reason };
   };
 
   // The seed, oldest first, so that ids grow with time as on a chain.
@@ -348,7 +371,7 @@ export function createWorld({ now, scheduler, realm }: { now: () => Date; schedu
         const followed = arg(call, "followedAddr");
         if (!userPosts.has(followed)) throw new Error("posts for followedAddr do not exist");
         follow(signer, followed, time);
-        if (signer === me && !followedBack.has(followed)) {
+        if (signer === me && !followedBack.has(followed) && !blocked.get(me)?.has(followed)) {
           followedBack.add(followed);
           follow(followed, me, time);
         }
@@ -357,6 +380,50 @@ export function createWorld({ now, scheduler, realm }: { now: () => Date; schedu
       case "Unfollow":
         unfollow(signer, arg(call, "followedAddr"));
         break;
+      case "AcceptTerms":
+        if (arg(call, "hash") !== EMBEDDED_TERMS.hash) throw new Error("moderation: terms of use have changed");
+        acceptedTerms.add(signer);
+        break;
+      case "Block": {
+        const a = arg(call, "addr");
+        if (a === signer) throw new Error("moderation: cannot block yourself");
+        setOf(blocked, signer).add(a);
+        unfollow(signer, a);
+        unfollow(a, signer);
+        break;
+      }
+      case "Unblock": {
+        if (!blocked.get(signer)?.delete(arg(call, "addr"))) throw new Error("moderation: not blocked");
+        break;
+      }
+      case "Mute": {
+        const muted = mutedWords.get(signer) ?? [];
+        const r = normalizeWord(arg(call, "word"), muted);
+        if ("error" in r) throw new Error(`moderation: ${r.error}`);
+        mutedWords.set(signer, [...muted, r.word]);
+        break;
+      }
+      case "Unmute": {
+        const muted = mutedWords.get(signer) ?? [];
+        const w = arg(call, "word").trim().toLowerCase();
+        if (!muted.includes(w)) throw new Error("moderation: word is not muted");
+        mutedWords.set(
+          signer,
+          muted.filter((x) => x !== w)
+        );
+        break;
+      }
+      case "ReportPost": {
+        checkedReport(call);
+        const { thread, post } = target(call);
+        setOf(reports, signer).add(contentKey({ user_posts_addr: thread.owner, thread_id: thread.id, id: post.id }));
+        break;
+      }
+      case "ReportAccount": {
+        checkedReport(call);
+        setOf(reports, signer).add(accountKey(arg(call, "addr")));
+        break;
+      }
       default:
         throw new Error(`unknown function ${call.fnc}`);
     }
@@ -426,6 +493,23 @@ export function createWorld({ now, scheduler, realm }: { now: () => Date; schedu
           .map(([a, since]) => ({ address: a, started_following_at: since.toISOString() })),
       };
     },
+
+    termsText: (): string => EMBEDDED_TERMS.text,
+    termsHash: (): string => EMBEDDED_TERMS.hash,
+
+    /** The realm's GetJsonModerationState. Nobody is banned or hidden in the demo. */
+    moderationState: (address: string) => ({
+      accepted: acceptedTerms.has(address),
+      terms_enabled: true,
+      banned: false,
+      ban_permanent: false,
+      ban_until: "",
+      ban_reason: "",
+      blocks: [...(blocked.get(address) ?? [])],
+      muted: [...(mutedWords.get(address) ?? [])],
+      reported: [...(reports.get(address) ?? [])],
+      account_hidden: false,
+    }),
 
     avatar: (address: string): string | undefined => avatars.get(address),
 
