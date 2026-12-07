@@ -265,3 +265,25 @@ func TestReportsAfter(t *testing.T) {
 		t.Errorf("reportsAfter({7 0}) = %v, want none", positions(got))
 	}
 }
+
+// The realm's GetJsonHomePosts leaves out the posts of an account the user blocks, past ones too.
+func TestBlockedAccountsPastPostsLeaveTheBlockersFeed(t *testing.T) {
+	ix := newIndex(testRealm)
+	mustApply(t, ix, call{Func: "Follow", Caller: alice, Args: []string{bob}, Data: postID("1")})
+	mustApply(t, ix, call{Func: "PostMessage", Caller: bob, Data: postID("2")})
+	mustApply(t, ix, call{Func: "PostMessage", Caller: alice, Data: postID("3")})
+	mustApply(t, ix, call{Func: "Block", Caller: alice, Args: []string{bob}, Data: "\n\n"})
+
+	if got := homeIDs(t, ix, alice); !equalIDs(got, []uint64{3}) {
+		t.Errorf("alice's home posts = %v, want [3]", got)
+	}
+	// Bob's own feed is not filtered by alice's block.
+	if got := homeIDs(t, ix, bob); !equalIDs(got, []uint64{2}) {
+		t.Errorf("bob's home posts = %v, want [2]", got)
+	}
+
+	mustApply(t, ix, call{Func: "Unblock", Caller: alice, Args: []string{bob}, Data: "\n\n"})
+	if got := homeIDs(t, ix, alice); !equalIDs(got, []uint64{2, 3}) {
+		t.Errorf("alice's home posts after unblocking = %v, want [2 3]", got)
+	}
+}

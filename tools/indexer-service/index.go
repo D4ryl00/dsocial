@@ -183,7 +183,7 @@ func (ix *index) apply(c call) (effect, error) {
 }
 
 // homePosts returns the number of visible home posts of userAddr and a copy of those in [start,
-// end). Hidden posts and the posts of hidden accounts are left out.
+// end). Hidden posts, the posts of hidden accounts and of accounts userAddr blocks are left out.
 func (ix *index) homePosts(userAddr string, start, end uint64) (int, []UserAndPostID) {
 	ix.mu.RLock()
 	defer ix.mu.RUnlock()
@@ -194,7 +194,8 @@ func (ix *index) homePosts(userAddr string, start, end uint64) (int, []UserAndPo
 	}
 	var visible []UserAndPostID
 	for _, p := range userPosts.homePosts {
-		if ix.visible(p) {
+		// As the realm's own feed, leave out the posts of an account the user blocks.
+		if ix.visible(p) && !ix.isBlocked(userAddr, p.UserPostAddr) {
 			visible = append(visible, p)
 		}
 	}
