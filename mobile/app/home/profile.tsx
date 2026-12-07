@@ -8,9 +8,9 @@ import {
   logedOut,
   reloadAvatar,
   reportFeedback,
-  requestLoginForGnokeyMobile,
   selectAccount,
   selectIsGuest,
+  selectModerationSupported,
   selectMyModeration,
   setProfileAccountName,
   useAppDispatch,
@@ -25,6 +25,7 @@ import AvatarPicker from "@gno/components/avatar/avatar-picker";
 import { ProgressViewModal } from "@gno/components/view/progress";
 import { makeAvatarDataUri } from "@gno/utils/file-utils";
 import { useUserCache } from "@gno/hooks/use-user-cache";
+import { useSignIn, useSignInAlert } from "@gno/hooks/use-sign-in";
 import { useWalletTx } from "@gno/hooks/use-wallet-tx";
 import { usePostsCount } from "@gno/hooks/use-posts-count";
 import { useActiveNetwork } from "@gno/utils/network-store";
@@ -37,7 +38,7 @@ import { shortAddress } from "@gno/utils/format";
 import { ScreenHeader, HeaderBackButton } from "@gno/components/ui/screen-header";
 import { SettingsGroup, SettingsRow } from "@gno/components/ui/settings";
 import { termsGate } from "@gno/moderation/terms";
-import { mustAcceptTerms } from "@gno/moderation/state";
+import { activeBan, banMessage, mustAcceptTerms } from "@gno/moderation/state";
 import { PillButton } from "@gno/components/ui/pill-button";
 import { theme } from "@gno/styles/theme";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
@@ -56,6 +57,7 @@ export default function Page() {
   const account = useAppSelector(selectAccount);
   const guest = useAppSelector(selectIsGuest);
   const myModeration = useAppSelector(selectMyModeration);
+  const supported = useAppSelector(selectModerationSupported);
   const { gnonative } = useGno();
   const search = useSearch();
   const navigation = useNavigation();
@@ -137,12 +139,8 @@ export default function Page() {
     dispatch(logedOut());
   };
 
-  // Leave guest mode for the welcome screen, which signs in when the wallet answers.
-  const onPressSignIn = async () => {
-    dispatch(clearLinking());
-    dispatch(logedOut());
-    await dispatch(requestLoginForGnokeyMobile());
-  };
+  const onPressSignIn = useSignIn();
+  const signInAlert = useSignInAlert();
 
   const onAvatarChanged = async (imagePath: string) => {
     if (!account) throw new Error("No account found");
@@ -156,6 +154,13 @@ export default function Page() {
     }
     await avatarTx.send(avatarTxAndRedirectToSign({ dataUri, callerAddressBech32: account.bech32 }));
   };
+
+  const ban = myModeration ? activeBan(myModeration, new Date()) : undefined;
+  const banNotice = ban
+    ? [banMessage(ban), "You can still block, mute and report."]
+    : myModeration?.accountHidden
+      ? ["Your account is hidden by moderation."]
+      : undefined;
 
   return (
     <>
@@ -225,6 +230,16 @@ export default function Page() {
                 </GuideTarget>
               </View>
 
+              {banNotice ? (
+                <View style={styles.card}>
+                  {banNotice.map((line) => (
+                    <Text key={line} style={styles.banText}>
+                      {line}
+                    </Text>
+                  ))}
+                </View>
+              ) : null}
+
               <BalanceCard activeAccount={account} />
             </>
           )}
@@ -254,6 +269,14 @@ export default function Page() {
               title="Terms of use"
               onPress={() => router.navigate("/terms")}
             />
+            {guest || supported ? (
+              <SettingsRow
+                icon={<Ionicons name="eye-off-outline" size={18} color={theme.colors.textSecondary} />}
+                title="Muted words"
+                subtitle={guest ? undefined : `${myModeration?.muted.length ?? 0}`}
+                onPress={() => (guest ? signInAlert("Sign in to mute words.") : router.navigate("/muted-words"))}
+              />
+            ) : null}
             {myModeration && mustAcceptTerms(myModeration) ? (
               <SettingsRow
                 icon={<Ionicons name="create-outline" size={18} color={theme.colors.action} />}
@@ -422,6 +445,10 @@ const styles = StyleSheet.create({
     backgroundColor: theme.colors.fill,
     alignItems: "center",
     justifyContent: "center",
+  },
+  banText: {
+    ...theme.type.meta,
+    color: theme.colors.text,
   },
   guestText: {
     ...theme.type.meta,

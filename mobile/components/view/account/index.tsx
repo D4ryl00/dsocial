@@ -16,6 +16,7 @@ interface Props {
   onPressFollowers: () => void;
   onPressFollow: (address: string) => void;
   onPressUnfollow: (address: string) => void;
+  onPressUnblock: (address: string) => void;
   onPressPost: (post: Post) => void;
   onGnod: (post: Post) => void;
   user: User;
@@ -32,6 +33,7 @@ function AccountView(props: Props) {
     onPressFollowers,
     onPressFollow,
     onPressUnfollow,
+    onPressUnblock,
     onPressPost,
     onGnod,
     user,
@@ -86,7 +88,10 @@ function AccountView(props: Props) {
         </View>
 
         {isSelf || guest ? null : blocked ? (
-          <Text style={styles.blockedNote}>You blocked this account. Their posts are hidden.</Text>
+          <>
+            <Text style={styles.blockedNote}>You blocked this account. Their posts are hidden.</Text>
+            <PillButton title="Unblock" variant="outline" onPress={() => onPressUnblock(user.bech32)} />
+          </>
         ) : isFollowed ? (
           <PillButton title="Unfollow" variant="outline" onPress={() => onPressUnfollow(user.bech32)} />
         ) : (

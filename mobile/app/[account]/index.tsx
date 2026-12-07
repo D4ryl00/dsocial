@@ -20,6 +20,7 @@ import Ionicons from "@expo/vector-icons/Ionicons";
 import { ActionSheet } from "@gno/components/moderation/action-sheet";
 import { selectIsGuest, selectModerationSupported, selectViewer } from "@gno/redux";
 import { accountKey } from "@gno/moderation/filter";
+import { useBlock } from "@gno/hooks/use-block";
 import { useWorldChanged } from "@gno/demo/demo-provider";
 
 export default function Page() {
@@ -45,6 +46,7 @@ export default function Page() {
   const viewer = useAppSelector(selectViewer);
   const [menuOpen, setMenuOpen] = useState(false);
   const feedController = useRef<FeedController>(null);
+  const blockTx = useBlock();
 
   useEffect(() => {
     const unsubscribe = navigation.addListener("focus", async () => {
@@ -65,7 +67,7 @@ export default function Page() {
 
       if (!response) {
         setUser(undefined);
-        setError(`The account '${accountName}' does not exist.`);
+        setError(`The account '${accountName}' does not exist or was hidden by moderation.`);
         return;
       } else {
         // TODO: add avatar to indexer and avoid querying on chain
@@ -137,6 +139,7 @@ export default function Page() {
 
   // Not on one's own profile; a signed-in user needs a realm with moderation.
   const canReport = !!user && user.bech32 !== currentUser?.bech32 && (guest || supported);
+  const blocked = !!user && viewer.blocks.includes(user.bech32);
   const reported = !!user && viewer.reported.includes(accountKey(user.bech32));
   const onPressReport = () => {
     if (!user) return;
@@ -147,6 +150,16 @@ export default function Page() {
     : reported
       ? { label: "Reported", icon: "flag" as const, disabled: true, onPress: () => {} }
       : { label: `Report @${user?.name ?? ""}`, icon: "flag-outline" as const, destructive: true, onPress: onPressReport };
+
+  const blockItem = blocked
+    ? { label: `Unblock @${user?.name ?? ""}`, icon: "checkmark-circle-outline" as const, onPress: () => user && void blockTx.unblock(user.bech32) }
+    : {
+        label: `Block @${user?.name ?? ""}`,
+        icon: "ban-outline" as const,
+        destructive: true,
+        onPress: () => user && void blockTx.block(user.bech32, user.name),
+      };
+  const menuItems = guest || supported ? [menuItem, blockItem] : [menuItem];
 
   return (
     <View style={styles.screen}>
@@ -161,7 +174,7 @@ export default function Page() {
           ) : undefined
         }
       />
-      <ActionSheet visible={menuOpen} items={[menuItem]} onClose={() => setMenuOpen(false)} />
+      <ActionSheet visible={menuOpen} items={menuItems} onClose={() => setMenuOpen(false)} />
       {/* The loading screen only until the account is known: loading again (coming back here) leaves the feed where it is. */}
       {error || !user || !currentUser ? (
         <ErrorView message={error} />
@@ -179,6 +192,7 @@ export default function Page() {
           onPressFollowers={onPressFollowers}
           onPressFollow={onPressFollow}
           onPressUnfollow={onPressUnfollow}
+          onPressUnblock={(address) => void blockTx.unblock(address)}
         />
       )}
     </View>

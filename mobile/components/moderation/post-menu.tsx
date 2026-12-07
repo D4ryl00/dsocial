@@ -6,6 +6,7 @@ import { Post } from "@gno/types";
 import { selectAccount, selectIsGuest, selectModerationSupported, selectViewer, useAppSelector } from "@gno/redux";
 import { contentKey } from "@gno/moderation/filter";
 import { theme } from "@gno/styles/theme";
+import { useBlock } from "@gno/hooks/use-block";
 import { ActionSheet } from "./action-sheet";
 
 /**
@@ -18,7 +19,9 @@ export function PostMenuButton({ post }: { post: Post }) {
   const account = useAppSelector(selectAccount);
   const guest = useAppSelector(selectIsGuest);
   const supported = useAppSelector(selectModerationSupported);
-  const reported = useAppSelector(selectViewer).reported.includes(contentKey(post));
+  const viewer = useAppSelector(selectViewer);
+  const reported = viewer.reported.includes(contentKey(post));
+  const blockTx = useBlock();
 
   if (post.hidden || post.creator === account?.bech32 || (!guest && !supported)) return null;
 
@@ -40,6 +43,13 @@ export function PostMenuButton({ post }: { post: Post }) {
       ? { label: "Reported", icon: "flag" as const, disabled: true, onPress: () => {} }
       : { label: "Report post", icon: "flag-outline" as const, destructive: true, onPress: report };
 
+  const blocked = viewer.blocks.includes(post.creator);
+  const blockItem = blocked
+    ? { label: `Unblock @${post.user.name}`, icon: "checkmark-circle-outline" as const, onPress: () => void blockTx.unblock(post.creator) }
+    : { label: `Block @${post.user.name}`, icon: "ban-outline" as const, destructive: true, onPress: () => void blockTx.block(post.creator, post.user.name) };
+  // A guest is asked to sign in; a signed-in user needs a realm with moderation.
+  const items = guest || supported ? [item, blockItem] : [item];
+
   return (
     <>
       <Pressable
@@ -51,7 +61,7 @@ export function PostMenuButton({ post }: { post: Post }) {
       >
         <Ionicons name="ellipsis-horizontal" size={18} color={theme.colors.textMuted} />
       </Pressable>
-      <ActionSheet visible={open} items={[item]} onClose={() => setOpen(false)} />
+      <ActionSheet visible={open} items={items} onClose={() => setOpen(false)} />
     </>
   );
 }

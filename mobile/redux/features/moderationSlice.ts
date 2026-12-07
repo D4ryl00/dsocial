@@ -118,6 +118,36 @@ export const reportAccountTx = createAppAsyncThunk<string, ReportAccountTxParams
     })
 );
 
+interface AddressTxParams {
+  address: string;
+  callerAddressBech32: string;
+}
+
+export const blockTx = createAppAsyncThunk<string, AddressTxParams, ThunkExtra>(
+  "moderation/block",
+  ({ address, callerAddressBech32 }) => makeCallTx({ fnc: "Block", args: [["addr", address]], callerAddressBech32 })
+);
+
+export const unblockTx = createAppAsyncThunk<string, AddressTxParams, ThunkExtra>(
+  "moderation/unblock",
+  ({ address, callerAddressBech32 }) => makeCallTx({ fnc: "Unblock", args: [["addr", address]], callerAddressBech32 })
+);
+
+interface WordTxParams {
+  word: string;
+  callerAddressBech32: string;
+}
+
+export const muteTx = createAppAsyncThunk<string, WordTxParams, ThunkExtra>(
+  "moderation/mute",
+  ({ word, callerAddressBech32 }) => makeCallTx({ fnc: "Mute", args: [["word", word]], callerAddressBech32 })
+);
+
+export const unmuteTx = createAppAsyncThunk<string, WordTxParams, ThunkExtra>(
+  "moderation/unmute",
+  ({ word, callerAddressBech32 }) => makeCallTx({ fnc: "Unmute", args: [["word", word]], callerAddressBech32 })
+);
+
 export const moderationSlice = createSlice({
   name: "moderation",
   initialState,
