@@ -60,6 +60,9 @@ The simulator and device checks were skipped while building (no end-to-end pass 
 
 ## Knowingly left for later
 
+- App (plan 3 final review, parked): an action started between the `AcceptTerms` commit and the moderation reload can reopen the terms sheet (a second `AcceptTerms` is harmless). Two `loadModeration` in flight (return to the app + transaction outcome) have no ordering guard: the last answer wins until the next reload; a request id would close it.
+- App (plan 3 reviews, minor): muted phrases match only the exact spacing typed (no `\s+`), no Unicode NFC normalization; `useWalletTx` runs in every post card's menu; the 5-page cap on fully filtered pages; `setActiveNetwork` has no release guard of its own (`getActiveNetwork` resolves it).
+
 - Plan 3 (app): no list of blocked accounts (unblock is done from the profile), and reporting an account does not hide its posts.
 
 - Pre-existing, found reading the realm during plan 2's end-to-end run (not reproduced): `follow` returns the global post counter, 0 before the chain's first post, also when it records the follow (the followed account has a `UserPosts` without posts, e.g. created by its own `Follow`). The indexer reads 0 as "not followed" and ignores it. Only possible on a chain without any post yet.
