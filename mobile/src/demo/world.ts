@@ -4,7 +4,7 @@
 // React Native, for Node's test runner.
 import { DEMO_NAME, SEED_ACCOUNTS, SEED_FOLLOWS, SEED_POSTS, WELCOME_REPLY } from "./seed.ts";
 import { EMBEDDED_TERMS } from "../constants/terms.ts";
-import { checkReport, normalizeWord, type ReasonKey } from "../moderation/reasons.ts";
+import { canonicalWord, checkReport, normalizeWord, REASONS, type ReasonKey } from "../moderation/reasons.ts";
 import { accountKey, contentKey } from "../moderation/filter.ts";
 import { PROFILE_REALM, type UserAndPostID } from "../utils/realm-queries.ts";
 
@@ -230,7 +230,7 @@ export function createWorld({ now, scheduler, realm }: { now: () => Date; schedu
   };
 
   const unfollow = (from: string, to: string) => {
-    postsOf(from).following.delete(to);
+    userPosts.get(from)?.following.delete(to);
     userPosts.get(to)?.followers.delete(from);
     const log = homeLogs.get(from);
     if (log)
@@ -240,10 +240,9 @@ export function createWorld({ now, scheduler, realm }: { now: () => Date; schedu
       );
   };
 
-  const REASONS_OK: readonly string[] = ["illegal", "violence", "harassment", "hate", "sexual", "privacy", "spam", "copyright", "other"];
   const checkedReport = (call: WorldCall): { reason: string } => {
     const reason = arg(call, "reason");
-    if (!REASONS_OK.includes(reason)) throw new Error("moderation: invalid reason");
+    if (!REASONS.some((r) => r.key === reason)) throw new Error("moderation: invalid reason");
     const error = checkReport(reason as ReasonKey, arg(call, "comment"));
     if (error) throw new Error(`moderation: ${error}`);
     return { reason };
@@ -405,7 +404,7 @@ export function createWorld({ now, scheduler, realm }: { now: () => Date; schedu
       }
       case "Unmute": {
         const muted = mutedWords.get(signer) ?? [];
-        const w = arg(call, "word").trim().toLowerCase();
+        const w = canonicalWord(arg(call, "word"));
         if (!muted.includes(w)) throw new Error("moderation: word is not muted");
         mutedWords.set(
           signer,

@@ -370,3 +370,11 @@ test("AcceptTerms", () => {
   world.apply(call("AcceptTerms", [["hash", world.termsHash()]]), other);
   assert.equal(world.moderationState(other).accepted, true);
 });
+
+test("blocking an address without posts creates no user posts", () => {
+  const { world } = setup();
+  const nobody = "g1nobodyhasposts";
+  world.apply(call("Block", [["addr", nobody]]), world.me);
+  assert.throws(() => world.apply(call("Follow", [["followedAddr", nobody]]), world.me), /posts for followedAddr do not exist/);
+  assert.throws(() => world.threadPosts(nobody, 0, 0, 0, 1), /posts for userPostsAddr do not exist/);
+});

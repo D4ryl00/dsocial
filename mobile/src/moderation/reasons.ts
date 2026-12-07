@@ -46,9 +46,12 @@ export const checkReport = (reason: ReasonKey | undefined, comment: string): str
   return undefined;
 };
 
+/** A muted word as the realm stores it: trimmed and lowercased. */
+export const canonicalWord = (word: string): string => word.trim().toLowerCase();
+
 /** Trims and lowercases a word to mute, or says why it cannot be muted. */
 export const normalizeWord = (word: string, muted: readonly string[]): { word: string } | { error: string } => {
-  const w = word.trim().toLowerCase();
+  const w = canonicalWord(word);
   if (w === "") {
     return { error: "Enter a word or a phrase." };
   }
