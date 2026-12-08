@@ -48,8 +48,8 @@ The simulator and device checks were skipped while building (no end-to-end pass 
 
 Plan `2026-12-08-moderation-onyx-deployment.md`: Berty server first, onyx-1 deployment last (user's decision 2026-12-08).
 
-- Done 2026-12-08: the app's `onyx` preset points at `indexer-onyx.gno.berty.io` and `notification-onyx.gno.berty.io`, and has its own guest feed account (`g1hgtc8gdlz0d4s22qes5fs5aszcp6w7u2h3y298`; other networks keep test1); TestFlight test information and review notes in `docs/store/testflight.md`; the three onyx services in `tools/infra/onyx` (the rest of `tools/infra` is the user's own stack, untouched).
-- The tx-indexer (upstream, 2026-12-08) has no starting-height flag: it syncs onyx-1 from block 1 (~1.7 M blocks). With its default 100 workers it read ~95 000 blocks in 50 s, then onyx's public RPC stopped answering the client (rate limit, 2026-12-08 from the user's network): `tools/infra/onyx` defaults to 4 workers of 50 blocks. Start it well before the deployment.
+- Done 2026-12-08: the app's `onyx` preset points at `indexer-onyx.gno.berty.io` and `notification-onyx.gno.berty.io`, and has its own guest feed account (`g1hgtc8gdlz0d4s22qes5fs5aszcp6w7u2h3y298`; other networks keep test1); TestFlight test information and review notes in `docs/store/testflight.md`; dSocial's indexer and notification service for onyx in `tools/infra/onyx`; the onyx-1 full node (gnovisor) and its tx-indexer in Berty's infra repo, `~/infra/svc-ams-1/gno` (the rest of `tools/infra` is the user's own stack, untouched).
+- The tx-indexer (upstream, 2026-12-08) has no starting-height flag, and onyx's public RPC rate-limits: with its default 100 workers it read ~95 000 blocks in 50 s, then the RPC stopped answering the client for several minutes. Hence our own onyx node on svc-ams-1, started from onyx's full-history archive (~31 GB, every height's state), which the tx-indexer reads locally.
 - The editorial account holds 300 GNOT on onyx-1 (2026-12-08); its name is not registered yet.
 
 ## For plan 4 (onyx-1 deployment)

@@ -1,58 +1,26 @@
-# dSocial's services for the onyx-1 testnet: a tx-indexer reading onyx-1, the dSocial indexer and the
-# notification service. Only these three: the chain is onyx-1's public RPC. Images are built from this
-# checkout of the repository (indexer and notification) and from the tx-indexer's source (TX_INDEXER_REF).
-# Settings come from .env (see .env.example). See README.md.
+# dSocial's services for the onyx-1 testnet: the dSocial indexer and the notification service, built from this
+# checkout of the repository. They read the onyx-1 tx-indexer that runs on the same machine in its own stack
+# (Berty's infra repository, svc-ams-1/gno), on the Docker network `gno-onyx`. Settings come from .env (see
+# .env.example). See README.md.
 name: dsocial-onyx
 
 services:
-  tx-indexer:
-    # Not exposed: only the indexer reads it.
-    build:
-      context: ../tx-indexer-dsocial
-      additional_contexts:
-        tx-indexer: https://github.com/gnolang/tx-indexer.git#${TX_INDEXER_REF:-main}
-    image: dsocial-onyx/tx-indexer
-    restart: always
-    networks:
-      - default
-    # The public RPC rate-limits: 100 parallel workers (the default) got a client blocked within a minute
-    # (2026-12-08). Fewer workers sync slower but keep going.
-    command:
-      - --max-slots=${TX_INDEXER_MAX_SLOTS:-4}
-      - --max-chunk-size=${TX_INDEXER_MAX_CHUNK_SIZE:-50}
-    environment:
-      - REMOTE=${RPC:-https://rpc.onyx.testnets.gno.land}
-      - DATA_DIR=/data
-    volumes:
-      - ./data/tx-indexer:/data
-    healthcheck:
-      test: wget --no-verbose --tries=1 --spider http://localhost:8546/graphql || exit 1
-      interval: 30s
-      timeout: 10s
-      retries: 3
-      start_period: 5s
-      start_interval: 5s
-    logging: &logging
-      options:
-        max-size: "10m"
-        max-file: "3"
-
   indexer:
     build: ../../indexer-service
     image: dsocial-onyx/indexer
     restart: always
     networks:
       - default
+      - gno-onyx
       - traefik_default
-    depends_on:
-      tx-indexer:
-        condition: service_healthy
-        restart: true
     command:
-      - -remote=http://tx-indexer:8546/graphql/query
+      - -remote=${TX_INDEXER:-http://onyx-tx-indexer:8546/graphql/query}
       - -listen=:26660
       - -realm=${REALM:-gno.land/r/nym-berty000/social}
-    logging: *logging
+    logging: &logging
+      options:
+        max-size: "10m"
+        max-file: "3"
     labels:
       - "traefik.enable=true"
       - "traefik.docker.network=traefik_default"
@@ -88,5 +56,7 @@ services:
       - "traefik.http.services.dsocial-onyx-notification.loadbalancer.server.port=26661"
 
 networks:
+  gno-onyx:
+    external: true
   traefik_default:
     external: true
