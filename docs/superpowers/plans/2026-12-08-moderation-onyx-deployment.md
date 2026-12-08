@@ -4,7 +4,7 @@
 
 **Goal:** Everything dSocial needs on onyx-1 is ready and tested on the Berty server first, so that deploying the moderation library and the realm on onyx-1 is the last step.
 
-**Architecture:** The app's `onyx` preset gets its services and a guest feed account of its own. The Berty server runs this tree's gnodev (new realm path) plus a tx-indexer, the dSocial indexer and the notification service that follow onyx-1. The whole moderation path is tested on the Berty server. The onyx deployment is prepared up to the broadcast (tests, lint, signer, simulated gas, editorial account), then done only on the user's go: two `gnokey maketx addpkg` signed with Berty's key by the user, then an end-to-end run on onyx-1.
+**Architecture:** The app's `onyx` preset gets its services and a guest feed account of its own. The Berty server runs this tree's gnodev (new realm path, the user's own stack) and, from `tools/infra/onyx`, a tx-indexer, the dSocial indexer and the notification service that follow onyx-1. The whole moderation path is tested on the Berty server. The onyx deployment is prepared up to the broadcast (tests, lint, signer, simulated gas, editorial account), then done only on the user's go: two `gnokey maketx addpkg` signed with Berty's key by the user, then an end-to-end run on onyx-1.
 
 **Tech Stack:** Gno (toolchain pinned in the root `Makefile` to onyx-1's release `v1.8.1-rc.1`), gnokey, Docker Compose + Traefik, Go services in `tools/`, Expo / TypeScript (`node --test`).
 
@@ -16,7 +16,7 @@
 - The onyx services run on the **Berty server**, all of them our own: a tx-indexer reading onyx-1, the dSocial indexer, the notification service. The public onyx tx-indexer is not used.
 - The guest feed on onyx-1 is an editorial account held by Berty: `g1hgtc8gdlz0d4s22qes5fs5aszcp6w7u2h3y298`. On 2026-12-08 it has no account on onyx-1 yet (never funded, no name). Other networks keep gnodev's test1.
 - The user signs every deploy and admin act with **gnokey on this Mac**, in their own terminal (a `!` command has no TTY for the password prompt), and pastes the output back.
-- The Berty server's gnodev is **redeployed in this plan** (Task 3).
+- The repo's infra manages **only the three onyx services**, in `tools/infra/onyx`; the Berty gnodev stack (gnodev, faucets, its indexer) is the user's own, updated by them (Task 3).
 
 ## Global Constraints
 
@@ -32,7 +32,7 @@
 ## Review Focus
 
 - **A stored custom network has no guest feed field** (persisted before this change): the guest still reads test1's feed, nothing crashes. Task 1's test pins it.
-- **A redeployed Berty gnodev starts a new chain**: its tx-indexer must start again from scratch (the existing entrypoint does), and the old `r/berty/social` posts are gone. Task 3 checks the Berty indexer answers for the new path.
+- **A redeployed Berty gnodev starts a new chain**: its tx-indexer must start again from scratch (the existing entrypoint does), and the old `r/berty/social` posts are gone. Task 3 checks the Berty indexer answers for the new path (the user updates that stack).
 - **The onyx tx-indexer syncs ~1.7 M blocks from the public RPC**, slowly or throttled: started in Task 3 so it has caught up before the deployment; Task 5 checks its height against the chain.
 - **The moderator page's `-gas-wanted 50000000` is too low**: Task 4 runs its commands verbatim on the Berty server; Task 6 runs an admin act and Task 7 moderator acts with the same values on onyx-1.
 - **A package parks instead of going live** (the realm submitted while the library is still parked, or a check fails at enable): Task 6 checks `package_status` after each submission and does not submit the realm until the library reads `live`.
@@ -115,59 +115,43 @@ git add docs/store/testflight.md
 git commit -m "docs(store): TestFlight test information and review notes for dSocial on onyx-1"
 ```
 
-### Task 3: The Berty server: new gnodev and the onyx services
+### Task 3: The onyx services (`tools/infra/onyx`), and the Berty server's own update
 
 **Files:**
-- Modify: `tools/infra/docker-compose.yml`
-- Modify: `tools/infra/Makefile`
+- Create: `tools/infra/onyx/docker-compose.yml`, `Makefile`, `.env.example`, `.gitignore`, `README.md`
 
 **Interfaces:**
-- Produces: the Berty gnodev serving `gno.land/r/nym-berty000/social` (Task 4 tests on it); `https://indexer-onyx.gno.berty.io` (dSocial indexer, connect/gRPC, same API as `indexer.gno.berty.io`) and `https://notification-onyx.gno.berty.io`, following onyx-1's realm path (empty until Task 6). Task 1 already points the app at them.
+- Produces: `https://indexer-onyx.gno.berty.io` (dSocial indexer, connect/gRPC, same API as `indexer.gno.berty.io`) and `https://notification-onyx.gno.berty.io`, following onyx-1's realm path (empty until Task 6). Task 1 already points the app at them.
 
-- [ ] **Step 1: Build the dSocial images from a chosen ref**
+Ruling (user, 2026-12-08): the repo's infra manages **only the three services** (tx-indexer, indexer, notification). The existing `tools/infra` stack (gnodev, faucets, Berty's own indexer) is the user's and is left untouched; the user redeploys the Berty gnodev from this tree and rebuilds its indexer from the moderation code themselves.
 
-In `tools/infra/Makefile`, add `DSOCIAL_REF ?= main` and make `indexer.pull` fetch and check out `$(DSOCIAL_REF)` in the `indexer` clone (the indexer of plan 2 is on `feat/moderation` until it is merged). `make indexer.build notification.build DSOCIAL_REF=feat/moderation` then builds the moderation-aware images.
+- [x] **Step 1: A self-contained stack in `tools/infra/onyx`**
 
-- [ ] **Step 2: Add the three onyx services**
+Compose project `dsocial-onyx`: `tx-indexer` (built from `../tx-indexer-dsocial` with the upstream source as the `tx-indexer` build context at `TX_INDEXER_REF`, reading `RPC`, not exposed, `--max-slots=4 --max-chunk-size=50` by default), `indexer` and `notification` (built from `tools/indexer-service` and `tools/notification-service` of this checkout), Traefik labels on the external `traefik_default` network with `INDEXER_HOST` / `NOTIFICATION_HOST` (required) and `TLS_CERTRESOLVER` (default `cf`). Data in `./data` (git-ignored). Makefile: `up` (build and start), `down`, `restart`, `logs`, `ps`, `sync` (onyx-1's height against the tx-indexer's `latestBlockHeight`).
 
-In `docker-compose.yml`, copying the existing blocks:
-- `tx-indexer-onyx`: image `gno.tx-indexer-dsocial`, `REMOTE=https://rpc.onyx.testnets.gno.land`, volume `./indexer-db-onyx:/data`, same healthcheck, no `depends_on` gnodev, no Traefik labels (`traefik.enable=false`).
-- `indexer-onyx`: image `gno.indexer`, `-remote=http://tx-indexer-onyx:8546/graphql/query -listen=:26660 -realm=gno.land/r/nym-berty000/social`, `depends_on` `tx-indexer-onyx` healthy, Traefik labels of `indexer` with router and service names suffixed `-onyx` and env `INDEXER_ONYX_DOMAIN_MAIN` / `INDEXER_ONYX_DOMAIN_SANS`.
-- `notification-onyx`: image `gno.notification`, `-indexer-addr=http://indexer-onyx:26660 -db-path=/data/notification.db`, volume `./notification-db-onyx:/data`, labels as `notification` suffixed `-onyx`, env `NOTIFICATION_ONYX_DOMAIN_MAIN` / `NOTIFICATION_ONYX_DOMAIN_SANS`.
+- [x] **Step 2: Build and start locally**
 
-Keep the gnodev stack as it is (it already loads `/dsocial/moderation` then `/dsocial/realm`).
+Run: `docker compose build`, then `docker compose up -d tx-indexer`.
+Result (2026-12-08): the three images build; the tx-indexer bootstraps onyx-1's genesis and fetches ~95 000 blocks in 50 s with the default 100 workers, then the public RPC stops answering this client (rate limit). Hence the low defaults.
 
-- [ ] **Step 3: Validate the compose file**
+- [ ] **Step 3: The user deploys on the Berty server**
 
-Run: `cd tools/infra && INDEXER_ONYX_DOMAIN_SANS=x NOTIFICATION_ONYX_DOMAIN_SANS=y docker compose config --services`
-Expected: the existing services plus `tx-indexer-onyx`, `indexer-onyx`, `notification-onyx`, no error.
+DNS records for the two hostnames; on the server, a checkout of this repo at `feat/moderation` (or `main` once merged); `cd tools/infra/onyx && cp .env.example .env && make up`.
+Expected: `make ps` shows the three services running, the tx-indexer healthy.
 
-- [ ] **Step 4: Check whether the tx-indexer can start at a height**
+- [ ] **Step 4: The user updates the Berty gnodev stack (their own setup)**
 
-Build the tx-indexer as in `tx-indexer.build` (or a clone in the scratchpad) and run `indexer start --help`.
-Expected: the list of flags. If one sets a starting height, leave it unset for now (the realm's height is not known before Task 6) and note the flag in the follow-ups; the service syncs from block 1.
+`moderation/` and `realm/` of this tree into the gnodev's `./dsocial` (check `grep '^const initialAdmin' realm/moderation.gno` there), Berty's indexer and notification images rebuilt from this tree, restart.
 
-- [ ] **Step 5: Commit**
-
-```bash
-git add tools/infra/docker-compose.yml tools/infra/Makefile
-git commit -m "feat(infra): tx-indexer, indexer and notification service for onyx-1; build from a chosen dSocial ref"
-```
-
-- [ ] **Step 6: The user deploys on the Berty server**
-
-The user (Claude has no access to the server unless they say so): DNS records for the two hostnames; the four `*_ONYX_DOMAIN_*` variables in the server's `.env`; `moderation/` and `realm/` of this tree into the gnodev's `./dsocial` volume (check `grep '^const initialAdmin' realm/moderation.gno` there); `make build DSOCIAL_REF=feat/moderation`; `make re`.
-Expected: `docker compose ps` shows every service running or healthy.
-
-- [ ] **Step 7: Check the Berty gnodev and its indexer**
+- [ ] **Step 5: Check the Berty gnodev and its indexer**
 
 Claude adds a profile for `https://api.gno.berty.io` (`gno_profile_add`), then `gno_eval` `GetTermsHash()` on `gno.land/r/nym-berty000/social`, and `buf curl --protocol connect --schema tools/indexer-service/api/indexerservice.proto https://indexer.gno.berty.io/<GetHomePosts path> -d '{"userPostAddr":"g1jg8mtutu9khhfwc4nxmuhcpftf0pajdhfvsqf5"}'` (method and field names from the proto).
 Expected: the hash equals `TERMS_HASH` in `mobile/src/constants/terms.ts`; the indexer answers without error.
 
-- [ ] **Step 8: Check the onyx tx-indexer syncs**
+- [ ] **Step 6: Check the onyx tx-indexer syncs**
 
-Run: `curl -s https://rpc.onyx.testnets.gno.land/status | grep latest_block_height`, and on the server `docker compose logs tx-indexer-onyx | tail`.
-Expected: the indexed height moves; note its rate in the follow-ups (to know when it catches up).
+Run on the server: `make sync` twice, a few minutes apart.
+Expected: the tx-indexer's height moves towards onyx-1's; note the rate in the follow-ups. If the RPC blocks it again, lower `TX_INDEXER_MAX_SLOTS`.
 
 ### Task 4: End to end on the Berty server
 

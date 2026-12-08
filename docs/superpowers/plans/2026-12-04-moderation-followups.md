@@ -48,9 +48,9 @@ The simulator and device checks were skipped while building (no end-to-end pass 
 
 Plan `2026-12-08-moderation-onyx-deployment.md`: Berty server first, onyx-1 deployment last (user's decision 2026-12-08).
 
-- Done 2026-12-08: the app's `onyx` preset points at `indexer-onyx.gno.berty.io` and `notification-onyx.gno.berty.io`, and has its own guest feed account (`g1hgtc8gdlz0d4s22qes5fs5aszcp6w7u2h3y298`; other networks keep test1); TestFlight test information and review notes in `docs/store/testflight.md`; `tools/infra` has the three onyx services and `DSOCIAL_REF`.
-- The tx-indexer (upstream, 2026-12-08) has no starting-height flag: `tx-indexer-onyx` syncs onyx-1 from block 1 (~1.7 M blocks), so start it well before the deployment. `-max-slots` and `-max-chunk-size` tune its fetching if the public RPC throttles it.
-- `tools/infra/Makefile`'s `indexer` target clones into `dsocial/` while the build targets use `indexer/`: on the server, check what `indexer/` is (a link to the gnodev's `./dsocial`?) before `make build DSOCIAL_REF=feat/moderation`; the gnodev's `./dsocial` must hold the same tree.
+- Done 2026-12-08: the app's `onyx` preset points at `indexer-onyx.gno.berty.io` and `notification-onyx.gno.berty.io`, and has its own guest feed account (`g1hgtc8gdlz0d4s22qes5fs5aszcp6w7u2h3y298`; other networks keep test1); TestFlight test information and review notes in `docs/store/testflight.md`; the three onyx services in `tools/infra/onyx` (the rest of `tools/infra` is the user's own stack, untouched).
+- The tx-indexer (upstream, 2026-12-08) has no starting-height flag: it syncs onyx-1 from block 1 (~1.7 M blocks). With its default 100 workers it read ~95 000 blocks in 50 s, then onyx's public RPC stopped answering the client (rate limit, 2026-12-08 from the user's network): `tools/infra/onyx` defaults to 4 workers of 50 blocks. Start it well before the deployment.
+- The editorial account holds 300 GNOT on onyx-1 (2026-12-08); its name is not registered yet.
 
 ## For plan 4 (onyx-1 deployment)
 
