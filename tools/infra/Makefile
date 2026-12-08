@@ -59,11 +59,14 @@ tx-indexer.build: tx-indexer.pull
 	docker build --build-context tx-indexer=./tx-indexer -t gno.tx-indexer-dsocial ./tx-indexer-dsocial
 .PHONY: tx-indexer.build
 
+# The dSocial ref the indexer and notification images are built from, e.g. DSOCIAL_REF=feat/moderation.
+DSOCIAL_REF ?= main
+
 indexer:
 	git clone https://github.com/gnoverse/dsocial.git
 
 indexer.pull: indexer
-	cd indexer; git pull
+	cd indexer; git fetch origin $(DSOCIAL_REF) && git checkout -q --detach FETCH_HEAD
 .PHONY: indexer.pull
 
 indexer.build: indexer.pull

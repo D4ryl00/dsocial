@@ -247,6 +247,105 @@ services:
       - "traefik.http.routers.gno-notification.tls.domains[0].sans=${NOTIFICATION_DOMAIN_SANS}"
       - "traefik.http.services.gno-notification.loadbalancer.server.port=26661"
 
+  # onyx-1: a tx-indexer reading the public onyx RPC (not exposed), the dSocial indexer and the notification service.
+  # The entrypoint's reset on a new chain never fires there: onyx-1's block 1 does not change.
+  tx-indexer-onyx:
+    container_name: gno_tx-indexer-onyx
+    image: gno.tx-indexer-dsocial
+    restart: always
+    networks:
+      - traefik_default
+    expose:
+      - 8546
+    environment:
+      - REMOTE=https://rpc.onyx.testnets.gno.land
+      - DATA_DIR=/data
+    volumes:
+      - ./indexer-db-onyx:/data
+    healthcheck:
+      test: wget --no-verbose --tries=1 --spider http://localhost:8546/graphql || exit 1
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 5s
+      start_interval: 5s
+    logging:
+      options:
+        max-size: "10m"
+        max-file: "3"
+    labels:
+      - "traefik.enable=false"
+  indexer-onyx:
+    container_name: gno_indexer_onyx
+    image: gno.indexer
+    restart: always
+    networks:
+      - traefik_default
+    depends_on:
+      tx-indexer-onyx:
+        condition: service_healthy
+        restart: true
+    entrypoint:
+      - indexer
+      - -remote=http://tx-indexer-onyx:8546/graphql/query
+      - -listen=:26660
+      - -realm=gno.land/r/nym-berty000/social
+    expose:
+      - 26660
+    environment:
+      - INDEXER_ONYX_DOMAIN_MAIN
+      - INDEXER_ONYX_DOMAIN_SANS
+    logging:
+      options:
+        max-size: "10m"
+        max-file: "3"
+    labels:
+      # traefik specific labels
+      - "traefik.enable=true"
+      - "traefik.http.routers.gno-indexer-onyx.rule=Host(`${INDEXER_ONYX_DOMAIN_SANS}`)"
+      - "traefik.http.routers.gno-indexer-onyx.service=gno-indexer-onyx"
+      - "traefik.http.routers.gno-indexer-onyx.entryPoints=https"
+      - "traefik.http.routers.gno-indexer-onyx.tls=true"
+      - "traefik.http.routers.gno-indexer-onyx.tls.certresolver=cf"
+      - "traefik.http.routers.gno-indexer-onyx.tls.domains[0].main=${INDEXER_ONYX_DOMAIN_MAIN}"
+      - "traefik.http.routers.gno-indexer-onyx.tls.domains[0].sans=${INDEXER_ONYX_DOMAIN_SANS}"
+      - "traefik.http.services.gno-indexer-onyx.loadbalancer.server.port=26660"
+  notification-onyx:
+    container_name: gno_notification_onyx
+    image: gno.notification
+    restart: always
+    networks:
+      - traefik_default
+    depends_on:
+      - indexer-onyx
+    entrypoint:
+      - notification
+      - -listen=:26661
+      - -db-path=/data/notification.db
+      - -indexer-addr=http://indexer-onyx:26660
+    expose:
+      - 26661
+    environment:
+      - NOTIFICATION_ONYX_DOMAIN_MAIN
+      - NOTIFICATION_ONYX_DOMAIN_SANS
+    volumes:
+      - ./notification-db-onyx:/data
+    logging:
+      options:
+        max-size: "10m"
+        max-file: "3"
+    labels:
+      # traefik specific labels
+      - "traefik.enable=true"
+      - "traefik.http.routers.gno-notification-onyx.rule=Host(`${NOTIFICATION_ONYX_DOMAIN_SANS}`)"
+      - "traefik.http.routers.gno-notification-onyx.service=gno-notification-onyx"
+      - "traefik.http.routers.gno-notification-onyx.entryPoints=https"
+      - "traefik.http.routers.gno-notification-onyx.tls=true"
+      - "traefik.http.routers.gno-notification-onyx.tls.certresolver=cf"
+      - "traefik.http.routers.gno-notification-onyx.tls.domains[0].main=${NOTIFICATION_ONYX_DOMAIN_MAIN}"
+      - "traefik.http.routers.gno-notification-onyx.tls.domains[0].sans=${NOTIFICATION_ONYX_DOMAIN_SANS}"
+      - "traefik.http.services.gno-notification-onyx.loadbalancer.server.port=26661"
+
 networks:
   traefik_default:
     external: true
