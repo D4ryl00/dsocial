@@ -44,6 +44,14 @@ The simulator and device checks were skipped while building (no end-to-end pass 
 - Error strings the app may map: `terms of use not accepted`, `banned until <RFC3339>`, `banned permanently`, `blocked by the author`, `post is hidden`, `account is hidden`, library `moderation: …` errors.
 - A write costs a storage deposit (~1.5 GNOT per write on gnodev): check on onyx-1 and size test-account funding.
 
+## Plan 4 in progress (onyx-1 deployment)
+
+Plan `2026-12-08-moderation-onyx-deployment.md`: Berty server first, onyx-1 deployment last (user's decision 2026-12-08).
+
+- Done 2026-12-08: the app's `onyx` preset points at `indexer-onyx.gno.berty.io` and `notification-onyx.gno.berty.io`, and has its own guest feed account (`g1hgtc8gdlz0d4s22qes5fs5aszcp6w7u2h3y298`; other networks keep test1); TestFlight test information and review notes in `docs/store/testflight.md`; `tools/infra` has the three onyx services and `DSOCIAL_REF`.
+- The tx-indexer (upstream, 2026-12-08) has no starting-height flag: `tx-indexer-onyx` syncs onyx-1 from block 1 (~1.7 M blocks), so start it well before the deployment. `-max-slots` and `-max-chunk-size` tune its fetching if the public RPC throttles it.
+- `tools/infra/Makefile`'s `indexer` target clones into `dsocial/` while the build targets use `indexer/`: on the server, check what `indexer/` is (a link to the gnodev's `./dsocial`?) before `make build DSOCIAL_REF=feat/moderation`; the gnodev's `./dsocial` must hold the same tree.
+
 ## For plan 4 (onyx-1 deployment)
 
 - Guest feed on onyx-1 (decided by the user 2026-12-07): `GUEST_FEED_ADDRESS` (gnodev's test1 today) becomes a dedicated editorial account held by Berty (e.g. `dsocial`), separate from the admin/moderator account. It follows the active, interesting accounts; the guest reads its home feed. No code beyond the constant: the realm already drops from its home feed the accounts it blocks and the hidden posts. Rejected: ranking accounts by number of posts (needs indexer work, rewards spam) and asking the guest to follow (a guest cannot sign). Optional, same plan or later: on a signed-in user's empty feed, suggest accounts to follow (as X and Bluesky do).
