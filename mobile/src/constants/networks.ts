@@ -22,6 +22,8 @@ export type Network = {
   notification: string;
   /** The gnoweb base URL (no trailing slash) which shows the realm's pages, or "" if there is none. */
   gnoweb: string;
+  /** The account whose home feed a guest reads (see guest-feed.ts); absent means gnodev's test1. */
+  guestFeed?: string;
 };
 
 /** A preset without chainId serves a chain which changes over time. Its ID is read from the node. */
@@ -49,16 +51,17 @@ export const BERTY_NETWORK: Network = {
 
 // In the order of the Network screen, where Custom comes last.
 const ALL_PRESETS: readonly NetworkPreset[] = [
-  // Onyx, chain onyx-1. Plan 4 sets its indexer and notification service.
+  // Onyx, chain onyx-1. Its services run on the Berty server; its guest feed is Berty's editorial account.
   {
     id: "onyx",
     label: "Onyx testnet",
     rpc: "https://rpc.onyx.testnets.gno.land",
     chainId: "onyx-1",
     realm: DEFAULT_REALM,
-    indexer: "",
-    notification: "",
+    indexer: "https://indexer-onyx.gno.berty.io",
+    notification: "https://notification-onyx.gno.berty.io",
     gnoweb: "https://onyx.testnets.gno.land",
+    guestFeed: "g1hgtc8gdlz0d4s22qes5fs5aszcp6w7u2h3y298",
   },
   BERTY_NETWORK,
   {
