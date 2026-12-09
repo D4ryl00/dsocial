@@ -16,7 +16,7 @@
 - The onyx services run on the **Berty server**, all of them our own: a tx-indexer reading onyx-1, the dSocial indexer, the notification service. The public onyx tx-indexer is not used.
 - The guest feed on onyx-1 is an editorial account held by Berty: `g1hgtc8gdlz0d4s22qes5fs5aszcp6w7u2h3y298`. On 2026-12-08 it has no account on onyx-1 yet (never funded, no name). Other networks keep gnodev's test1.
 - The user signs every deploy and admin act with **gnokey on this Mac**, in their own terminal (a `!` command has no TTY for the password prompt), and pastes the output back.
-- The dSocial repo manages **only dSocial's two onyx services** (`tools/infra/onyx`). The onyx-1 node (gnovisor) and its tx-indexer run on the same machine from Berty's infra repo (`~/infra/svc-ams-1/gno`). The Berty gnodev stack is the user's own, updated by them (Task 3).
+- The dSocial repo manages **only dSocial's two services** (`tools/infra`), one instance per chain: `onyx` and `berty` (2026-12-09: the Berty dev chain's gnodev, faucets and tx-indexer move to Berty's infra repo, `~/infra/svc-ams-1/gno-dev`; its notification service starts from an empty database). The onyx-1 node (gnovisor) and its tx-indexer run on the same machine from Berty's infra repo (`~/infra/svc-ams-1/gno`). The Berty gnodev stack is the user's own, updated by them (Task 3).
 
 ## Global Constraints
 
@@ -143,8 +143,8 @@ Expected: `make node.status` shows `v1.8.1-rc.1`; `make sync` shows the node rea
 
 - [ ] **Step 4: The user starts the tx-indexer and dSocial's services**
 
-`make up` in `svc-ams-1/gno`, then DNS records for the two hostnames and, in a checkout of this repo at `feat/moderation`, `cd tools/infra/onyx && cp .env.example .env && make up`.
-Expected: `make sync` shows the tx-indexer catching up with the node; `make ps` in `tools/infra/onyx` shows both services running.
+`make up` in `svc-ams-1/gno`, then DNS records for the two hostnames and, in a checkout of this repo at `feat/moderation`, `cd tools/infra && cp onyx.env.example onyx.env && make up NET=onyx`.
+Expected: `make sync` shows the tx-indexer catching up with the node; `make ps NET=onyx` in `tools/infra` shows both services running.
 
 - [ ] **Step 5: The user updates the Berty gnodev stack (their own setup)**
 
