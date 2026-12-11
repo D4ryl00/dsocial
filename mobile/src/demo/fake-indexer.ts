@@ -8,9 +8,9 @@ export const createFakeIndexer = (world: World) => ({
     userPostAddr: string,
     startIndex: bigint,
     endIndex: bigint,
-    _excludeDsocialPosts = false
+    excludeDsocialPosts = false
   ): Promise<[number, string]> => {
-    const { n, items } = world.homePosts(userPostAddr, Number(startIndex), Number(endIndex));
+    const { n, items } = world.homePosts(userPostAddr, Number(startIndex), Number(endIndex), excludeDsocialPosts);
     return [n, formatUserAndPostIDs(items)];
   },
 });

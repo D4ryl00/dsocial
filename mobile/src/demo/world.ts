@@ -2,11 +2,14 @@
 // the seed, which answers the app's queries with the realm's JSON and applies the calls the simulated wallet signs.
 // Nothing moves by itself: only the scripted reactions to the user's own actions (spec §6.3). Imports nothing from
 // React Native, for Node's test runner.
-import { DEMO_NAME, SEED_ACCOUNTS, SEED_FOLLOWS, SEED_POSTS, WELCOME_REPLY } from "./seed.ts";
+import { DEMO_NAME, EDITORIAL_NAME, SEED_ACCOUNTS, SEED_FOLLOWS, SEED_POSTS, WELCOME_REPLY } from "./seed.ts";
 import { EMBEDDED_TERMS } from "../constants/terms.ts";
 import { canonicalWord, checkReport, normalizeWord, REASONS, type ReasonKey } from "../moderation/reasons.ts";
 import { accountKey, contentKey } from "../moderation/filter.ts";
 import { PROFILE_REALM, type UserAndPostID } from "../utils/realm-queries.ts";
+
+/** How many of the followed account's latest posts a Follow brings, as the real indexer. */
+const FOLLOW_BACKFILL = 5;
 
 /** The same as HASHTAG_PATTERN in src/utils/rich-text.ts (which a test checks), itself the realm's parseHashtags. */
 export const HASHTAG_PATTERN = /(?<![\p{L}\p{M}\p{Nd}_&\/#])#([\p{L}\p{M}\p{Nd}_]*\p{L}[\p{L}\p{M}\p{Nd}_]*)/gu;
@@ -94,6 +97,7 @@ export function createWorld({ now, scheduler, realm }: { now: () => Date; schedu
     addresses.set(a.name, a.address);
   }
   const me = addresses.get(DEMO_NAME)!;
+  const editorial = addresses.get(EDITORIAL_NAME)!;
   const userPosts = new Map<string, UserPosts>();
   const hashtags = new Map<string, Post[]>();
   const avatars = new Map<string, string>();
@@ -218,15 +222,20 @@ export function createWorld({ now, scheduler, realm }: { now: () => Date; schedu
     if (post.creator !== by) post.gnods.add(by);
   };
 
+  /** a and b sorted by time, merged by time (stable: on a tie, a's first), each post once. */
+  const byTimeMerge = (a: Post[], b: Post[]): Post[] => {
+    const extra = b.filter((p) => !a.includes(p));
+    return [...a, ...extra].sort((x, y) => x.createdAt.getTime() - y.createdAt.getTime());
+  };
+
   const follow = (from: string, to: string, at: Date) => {
     const f = postsOf(from);
     if (f.following.has(to)) return;
     f.following.set(to, at);
     postsOf(to).followers.add(from);
-    // Unlike the real indexer, the followed account's earlier posts come too (after what is there), so that following
-    // shows something in the demo.
+    // As the real indexer, the followed account's 5 latest posts come too, at their place in time.
     const log = homeLogs.get(from);
-    if (log) log.push(...postsOf(to).threads.filter((p) => !log.includes(p)));
+    if (log) homeLogs.set(from, byTimeMerge(log, postsOf(to).threads.slice(-FOLLOW_BACKFILL)));
   };
 
   const unfollow = (from: string, to: string) => {
@@ -293,12 +302,6 @@ export function createWorld({ now, scheduler, realm }: { now: () => Date; schedu
     const out: ThreadPostsJson = { n_threads: posts.length, posts: [] };
     for (let i = startIndex; i < endIndex && i < posts.length; i++) out.posts.push({ index: i, post: toJson(posts[i]) });
     return out;
-  };
-
-  const homeOf = (address: string): Post[] => {
-    const log = homeLogs.get(address);
-    if (!log) throw new Error("posts for userPostsAddr do not exist");
-    return log;
   };
 
   const arg = (call: WorldCall, name: string): string => {
@@ -458,8 +461,18 @@ export function createWorld({ now, scheduler, realm }: { now: () => Date; schedu
       });
     },
 
-    homePosts(address: string, startIndex: number, endIndex: number): { n: number; items: UserAndPostID[] } {
-      const home = homeOf(address);
+    /**
+     * As the real indexer: the editorial account's posts mix in by time unless excludeDsocialPosts (they still show if
+     * the account follows it); an address without a feed, as the guest (""), gets them alone.
+     */
+    homePosts(
+      address: string,
+      startIndex: number,
+      endIndex: number,
+      excludeDsocialPosts = false
+    ): { n: number; items: UserAndPostID[] } {
+      const own = homeLogs.get(address) ?? [];
+      const home = excludeDsocialPosts ? own : byTimeMerge(own, postsOf(editorial).threads);
       return { n: home.length, items: home.slice(startIndex, endIndex).map((p) => ({ userPostAddr: p.owner, postID: p.id })) };
     },
 
