@@ -6,7 +6,7 @@ import Alert from "@gno/components/alert";
 import { reportFeedback, selectViewer, useAppDispatch, useAppSelector } from "@gno/redux";
 import { isVisibleTo } from "@gno/moderation/filter";
 import { describeCaught } from "@gno/utils/describe-error";
-import { newerRange, newestRange, olderRange, overlaps, postKey, withoutDuplicates, type Range } from "@gno/utils/feed-pages";
+import { edgesMoved, newerRange, newestRange, olderRange, overlaps, postKey, withoutDuplicates, type Range } from "@gno/utils/feed-pages";
 import { Post } from "@gno/types";
 import { theme } from "@gno/styles/theme";
 import EmptyFeedList from "@gno/components/feed/empty-feed-list";
@@ -122,7 +122,16 @@ export default function FeedView({
     const current = loaded.current;
     if (!current || current.feed !== feedId) return loadNewest();
     const next = newerRange(current.top, await count(), PAGE_SIZE);
-    if (next.kind === "none") return;
+    if (next.kind === "none") {
+      // Same count, but a home feed's indexes may still have moved (posts inserted, as many hidden): check the edges.
+      if (type !== "userFeed" || current.top <= current.bottom) return;
+      const [atTop, atBottom] = await Promise.all([
+        fetchRange({ start: current.top - 1, end: current.top }),
+        fetchRange({ start: current.bottom, end: current.bottom + 1 }),
+      ]);
+      if (edgesMoved(current, atTop.data[0], atBottom.data[0])) return loadNewest();
+      return;
+    }
     if (next.kind === "reset") return loadNewest();
     const page = await fetchRange(next);
     // Posts inserted below the newest (a Follow) moved the indexes: start over.

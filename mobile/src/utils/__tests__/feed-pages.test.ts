@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { newerRange, newestRange, olderRange, overlaps, postKey, withoutDuplicates } from "../feed-pages.ts";
+import { edgesMoved, newerRange, newestRange, olderRange, overlaps, postKey, withoutDuplicates } from "../feed-pages.ts";
 
 // Indexes count from the oldest post (0): the newest are at the top of the range.
 
@@ -45,4 +45,17 @@ test("newer page overlapping the loaded posts means the feed moved", () => {
   assert.equal(overlaps([c], [a, b]), false);
   assert.equal(overlaps([b, c], [a, b]), true);
   assert.equal(overlaps([], [a]), false);
+});
+
+test("edges moved: the newest or the oldest loaded post is no longer at its index", () => {
+  const p = (id: string) => ({ user_posts_addr: "g1a", id });
+  // Loaded newest first: index 9 is "9", index 7 is "7".
+  const loaded = { top: 10, bottom: 7, posts: [p("9"), p("8"), p("7")] };
+  assert.equal(edgesMoved(loaded, p("9"), p("7")), false);
+  assert.equal(edgesMoved(loaded, p("10"), p("7")), true);
+  assert.equal(edgesMoved(loaded, p("9"), p("6")), true);
+  // Nothing there any more (the feed shrank under the window): moved.
+  assert.equal(edgesMoved(loaded, undefined, p("7")), true);
+  // An empty window has no edges to check.
+  assert.equal(edgesMoved({ top: 0, bottom: 0, posts: [] }, undefined, undefined), false);
 });
