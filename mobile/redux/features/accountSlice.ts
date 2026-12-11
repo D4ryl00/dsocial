@@ -5,7 +5,7 @@ import { User } from "@gno/types";
 import { GnoNativeApi } from "@gnolang/gnonative";
 import { RootState, ThunkExtra } from "redux/redux-provider";
 import { getActiveNetwork } from "@gno/utils/network-store";
-import { guestFeedAddress } from "@gno/constants/guest-feed";
+import { GUEST_FEED_ADDRESS } from "@gno/constants/guest-feed";
 import { buildQuery, DEFAULT_AVATAR, parseQEvalString, PROFILE_REALM, USERS_REALM } from "@gno/utils/realm-queries";
 
 export interface CounterState {
@@ -39,9 +39,9 @@ export const loggedIn = createAppAsyncThunk<User, void, ThunkExtra>("account/log
   return loadUser(bech32, thunkAPI);
 });
 
-/** Browse without an account: read the network's guest feed account. No wallet is involved. */
+/** Browse without an account: read the guest feed account. No wallet is involved. */
 export const browsedAsGuest = createAppAsyncThunk<User, void, ThunkExtra>("account/browsedAsGuest", (param, thunkAPI) =>
-  loadUser(guestFeedAddress(getActiveNetwork()), thunkAPI)
+  loadUser(GUEST_FEED_ADDRESS, thunkAPI)
 );
 
 async function loadUser(bech32: string, thunkAPI: ThunkExtra): Promise<User> {
