@@ -54,6 +54,7 @@ Plan `2026-12-08-moderation-onyx-deployment.md`: Berty server first, onyx-1 depl
 
 ## For plan 4 (onyx-1 deployment)
 
+- **Redeploy both dSocial indexers (Berty, onyx) from a tree with the home feed plan (`2026-12-11-home-feed.md`) before an app build with it ships.** The new app asks a guest's feed with the address "" and passes `excludeDsocialPosts`: an older indexer answers "" with no posts (a guest's feed is empty) and ignores the switch. The indexer's `-editorial` flag defaults to the app's `GUEST_FEED_ADDRESS`. Apps installed before it get the backfill and the mix too, but may miss posts a Follow inserts mid-feed until a pull to refresh.
 - Guest feed on onyx-1 (decided by the user 2026-12-07): `GUEST_FEED_ADDRESS` (gnodev's test1 today) becomes a dedicated editorial account held by Berty (e.g. `dsocial`), separate from the admin/moderator account. It follows the active, interesting accounts; the guest reads its home feed. No code beyond the constant: the realm already drops from its home feed the accounts it blocks and the hidden posts. Rejected: ranking accounts by number of posts (needs indexer work, rewards spam) and asking the guest to follow (a guest cannot sign). Optional, same plan or later: on a signed-in user's empty feed, suggest accounts to follow (as X and Bluesky do).
 - After deploying on onyx-1, run `npm run terms:snapshot -- --rpc https://rpc.onyx.testnets.gno.land` in `mobile/` and commit the result if it changed.
 - Set the onyx indexer and notification service URLs in the `onyx` preset (`mobile/src/constants/networks.ts`).
