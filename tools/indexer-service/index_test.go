@@ -1,6 +1,7 @@
 package main
 
 import (
+	"strconv"
 	"sync"
 	"testing"
 )
@@ -48,16 +49,16 @@ func mustApply(t *testing.T, ix *index, c call) effect {
 	return out
 }
 
-func TestHomePostsIncludeFollowedPostsAfterFollowing(t *testing.T) {
+func TestFollowBringsEarlierPostsAndLaterOnes(t *testing.T) {
 	ix := newIndex(testRealm)
 	mustApply(t, ix, call{Func: "PostMessage", Caller: bob, Data: postID("1")})
-	// Alice follows Bob when the global post counter is 1: Bob's past post is not in her feed.
+	// Alice follows Bob when the global post counter is 1: Bob's past post comes with the Follow.
 	mustApply(t, ix, call{Func: "Follow", Caller: alice, Args: []string{bob}, Data: postID("1")})
 	mustApply(t, ix, call{Func: "PostMessage", Caller: bob, Data: postID("2")})
 	mustApply(t, ix, call{Func: "PostMessage", Caller: alice, Data: postID("3")})
 
-	if got := homeIDs(t, ix, alice); !equalIDs(got, []uint64{2, 3}) {
-		t.Errorf("alice's home posts = %v, want [2 3]", got)
+	if got := homeIDs(t, ix, alice); !equalIDs(got, []uint64{1, 2, 3}) {
+		t.Errorf("alice's home posts = %v, want [1 2 3]", got)
 	}
 	if got := homeIDs(t, ix, bob); !equalIDs(got, []uint64{1, 2}) {
 		t.Errorf("bob's home posts = %v, want [1 2]", got)
@@ -72,8 +73,8 @@ func TestUnfollowStopsFollowedPosts(t *testing.T) {
 	mustApply(t, ix, call{Func: "Unfollow", Caller: alice, Args: []string{bob}, Data: "\n\n"})
 	mustApply(t, ix, call{Func: "PostMessage", Caller: bob, Data: postID("3")})
 
-	if got := homeIDs(t, ix, alice); !equalIDs(got, []uint64{2}) {
-		t.Errorf("alice's home posts = %v, want [2]", got)
+	if got := homeIDs(t, ix, alice); !equalIDs(got, []uint64{1, 2}) {
+		t.Errorf("alice's home posts = %v, want [1 2]", got)
 	}
 }
 
@@ -85,8 +86,59 @@ func TestFollowAgainWhenAlreadyFollowingIsIgnored(t *testing.T) {
 	mustApply(t, ix, call{Func: "Follow", Caller: alice, Args: []string{bob}, Data: postID("0")})
 	mustApply(t, ix, call{Func: "PostMessage", Caller: bob, Data: postID("2")})
 
-	if got := homeIDs(t, ix, alice); !equalIDs(got, []uint64{2}) {
-		t.Errorf("alice's home posts = %v, want [2]", got)
+	if got := homeIDs(t, ix, alice); !equalIDs(got, []uint64{1, 2}) {
+		t.Errorf("alice's home posts = %v, want [1 2]", got)
+	}
+}
+
+func TestFollowBringsTheFiveLatestPostsInPlace(t *testing.T) {
+	ix := newIndex(testRealm)
+	for i := 1; i <= 7; i++ {
+		mustApply(t, ix, call{Func: "PostMessage", Caller: bob, Data: postID(strconv.Itoa(i))})
+	}
+	mustApply(t, ix, call{Func: "PostMessage", Caller: alice, Data: postID("8")})
+	mustApply(t, ix, call{Func: "Follow", Caller: alice, Args: []string{bob}, Data: postID("8")})
+	mustApply(t, ix, call{Func: "PostMessage", Caller: bob, Data: postID("9")})
+	// Bob's 5 latest (3 to 7) come before Alice's 8, at their place in time.
+	if got := homeIDs(t, ix, alice); !equalIDs(got, []uint64{3, 4, 5, 6, 7, 8, 9}) {
+		t.Errorf("alice's home posts = %v, want [3 4 5 6 7 8 9]", got)
+	}
+}
+
+func TestFollowBringsRepostsNotReplies(t *testing.T) {
+	ix := newIndex(testRealm)
+	mustApply(t, ix, call{Func: "PostMessage", Caller: bob, Data: postID("1")})
+	mustApply(t, ix, call{Func: "PostReply", Caller: bob, Args: []string{bob, "1", "1", "hi"}, Data: postID("2")})
+	mustApply(t, ix, call{Func: "RepostThread", Caller: bob, Args: []string{bob, "1", ""}, Data: postID("3")})
+	mustApply(t, ix, call{Func: "Follow", Caller: alice, Args: []string{bob}, Data: postID("3")})
+	if got := homeIDs(t, ix, alice); !equalIDs(got, []uint64{1, 3}) {
+		t.Errorf("alice's home posts = %v, want [1 3]", got)
+	}
+}
+
+func TestFollowAgainAfterUnfollowAddsNoDuplicates(t *testing.T) {
+	ix := newIndex(testRealm)
+	mustApply(t, ix, call{Func: "PostMessage", Caller: bob, Data: postID("1")})
+	mustApply(t, ix, call{Func: "Follow", Caller: alice, Args: []string{bob}, Data: postID("1")})
+	mustApply(t, ix, call{Func: "Unfollow", Caller: alice, Args: []string{bob}, Data: "\n\n"})
+	mustApply(t, ix, call{Func: "Follow", Caller: alice, Args: []string{bob}, Data: postID("1")})
+	if got := homeIDs(t, ix, alice); !equalIDs(got, []uint64{1}) {
+		t.Errorf("alice's home posts = %v, want [1]", got)
+	}
+}
+
+func TestMergeByID(t *testing.T) {
+	a := []UserAndPostID{{alice, 1}, {alice, 4}}
+	b := []UserAndPostID{{bob, 2}, {alice, 4}, {bob, 5}}
+	got := mergeByID(a, b)
+	want := []UserAndPostID{{alice, 1}, {bob, 2}, {alice, 4}, {bob, 5}}
+	if len(got) != len(want) {
+		t.Fatalf("mergeByID = %v, want %v", got, want)
+	}
+	for i := range want {
+		if got[i] != want[i] {
+			t.Fatalf("mergeByID = %v, want %v", got, want)
+		}
 	}
 }
 

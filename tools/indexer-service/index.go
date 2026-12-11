@@ -25,9 +25,13 @@ type UserAndPostID struct {
 }
 
 type UserPosts struct {
-	homePosts []UserAndPostID   // This user's threads posts plus posts of users being followed.
+	homePosts []UserAndPostID   // This user's threads posts plus posts of users being followed, sorted by post ID.
+	threads   []UserAndPostID   // This user's own posts and reposts, in chain order.
 	followers map[string]uint64 // follower's address -> the post counter when they started following
 }
+
+// followBackfill is how many of the followed account's latest posts a Follow brings into the follower's home posts.
+const followBackfill = 5
 
 // postReply is a new reply, see api_gen.StreamPostReplyResponse.
 type postReply struct {
@@ -100,6 +104,7 @@ func (ix *index) apply(c call) (effect, error) {
 		post := UserAndPostID{UserPostAddr: c.Caller, PostID: postID}
 		userPosts := ix.getOrCreateUserPosts(c.Caller)
 		userPosts.homePosts = append(userPosts.homePosts, post)
+		userPosts.threads = append(userPosts.threads, post)
 		for followerAddr, startedPostsCtr := range userPosts.followers {
 			if postID > startedPostsCtr {
 				follower := ix.getOrCreateUserPosts(followerAddr)
@@ -120,7 +125,13 @@ func (ix *index) apply(c call) (effect, error) {
 			// Already following, or nobody to follow. See UserPosts.follow in the realm.
 			return effect{}, nil
 		}
-		ix.getOrCreateUserPosts(c.Args[0]).followers[c.Caller] = startedPostsCtr
+		followed := ix.getOrCreateUserPosts(c.Args[0])
+		followed.followers[c.Caller] = startedPostsCtr
+		// The followed account's latest posts come too, at their place in time. Unlike the realm's own home posts,
+		// which only take the posts made after the Follow.
+		latest := followed.threads[max(0, len(followed.threads)-followBackfill):]
+		follower := ix.getOrCreateUserPosts(c.Caller)
+		follower.homePosts = mergeByID(follower.homePosts, latest)
 		return effect{}, nil
 
 	case "Unfollow":
@@ -207,6 +218,29 @@ func (ix *index) homePosts(userAddr string, start, end uint64) (int, []UserAndPo
 		return int(n), nil
 	}
 	return int(n), visible[start:end]
+}
+
+// mergeByID merges a and b, both sorted by post ID, into a new slice sorted by post ID which holds each post ID once.
+// Post IDs are global in the realm, so a post ID names one post.
+func mergeByID(a, b []UserAndPostID) []UserAndPostID {
+	out := make([]UserAndPostID, 0, len(a)+len(b))
+	i, j := 0, 0
+	for i < len(a) || j < len(b) {
+		var next UserAndPostID
+		switch {
+		case j >= len(b) || (i < len(a) && a[i].PostID <= b[j].PostID):
+			next = a[i]
+			i++
+		default:
+			next = b[j]
+			j++
+		}
+		if len(out) > 0 && out[len(out)-1].PostID == next.PostID {
+			continue
+		}
+		out = append(out, next)
+	}
+	return out
 }
 
 // parsePostID parses the result of a realm function which returns a PostID.
