@@ -1,4 +1,4 @@
-import { Linking, Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
+import { Linking, Pressable, ScrollView, StyleSheet, Switch, Text, View } from "react-native";
 import { router, useNavigation } from "expo-router";
 import { useEffect, useState } from "react";
 import { useGno } from "@gno/provider/gno-provider";
@@ -43,6 +43,7 @@ import { PillButton } from "@gno/components/ui/pill-button";
 import { theme } from "@gno/styles/theme";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import Ionicons from "@expo/vector-icons/Ionicons";
+import { setShowDsocialPosts, useShowDsocialPosts } from "@gno/utils/dsocial-posts-store";
 import * as Clipboard from "expo-clipboard";
 import * as Application from "expo-application";
 
@@ -259,6 +260,7 @@ export default function Page() {
               onTurnOff={() => onPushAction(push.turnOff)}
               onOpenSettings={push.openSettings}
             />
+            {guest ? null : <DsocialPostsRow />}
             <SettingsRow
               icon={<Ionicons name="list-outline" size={18} color={theme.colors.textSecondary} />}
               title="Logs"
@@ -350,6 +352,27 @@ export default function Page() {
   );
 }
 
+/** The "Posts from dSocial" switch: the editorial account's posts in the home feed. */
+function DsocialPostsRow() {
+  const show = useShowDsocialPosts();
+  return (
+    <SettingsRow
+      icon={<Text style={styles.dsocialLetter}>d</Text>}
+      tint={{ background: theme.colors.action, foreground: theme.colors.white }}
+      title="Posts from dSocial"
+      subtitle={show ? "In your feed, marked From dSocial" : "Hidden from your feed"}
+      trailing={
+        <Switch
+          value={show}
+          onValueChange={setShowDsocialPosts}
+          trackColor={{ true: theme.colors.online }}
+          accessibilityLabel="Posts from dSocial"
+        />
+      }
+    />
+  );
+}
+
 type PushNotificationsRowProps = {
   state: PushState | undefined;
   loading: boolean;
@@ -399,6 +422,7 @@ function PushNotificationsRow({ state, loading, onTurnOn, onTurnOff, onOpenSetti
 }
 
 const styles = StyleSheet.create({
+  dsocialLetter: { fontFamily: theme.fonts.extrabold, fontSize: 16, color: theme.colors.white },
   screen: {
     flex: 1,
     backgroundColor: theme.colors.screenAlt,
