@@ -103,7 +103,10 @@ export function createWorld({ now, scheduler, realm }: { now: () => Date; schedu
   const avatars = new Map<string, string>();
   const listeners = new Set<(e: WorldEvent) => void>();
   const seedRefs = new Map<string, Post>();
-  /** Each user's home feed, in the order posts arrived in it, like the indexer's: an index never moves. */
+  /**
+   * Each user's home feed, by time, like the indexer's. A new post goes on top; a Follow inserts the followed account's
+   * latest posts at their place, which moves the indexes below them (the feed starts over, see feed-pages.ts).
+   */
   const homeLogs = new Map<string, Post[]>();
   let seeded = false;
   let disposed = false;
