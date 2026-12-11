@@ -63,7 +63,7 @@ type index struct {
 	authors   map[uint64]string          // post ID (a global counter in the realm) -> author's address
 	blocks    map[string]map[string]bool // blocker's address -> the addresses they block
 	// Content keys (see contentKey) and accounts hidden by the moderators.
-	hiddenContent  map[string]bool
+	hiddenContent  map[contentKey]bool
 	hiddenAccounts map[string]bool
 	reports        []*report // every report, in chain order
 }
@@ -75,7 +75,7 @@ func newIndex(realm string) *index {
 		userPosts:      make(map[string]*UserPosts),
 		authors:        make(map[uint64]string),
 		blocks:         make(map[string]map[string]bool),
-		hiddenContent:  make(map[string]bool),
+		hiddenContent:  make(map[contentKey]bool),
 		hiddenAccounts: make(map[string]bool),
 	}
 }
@@ -203,30 +203,45 @@ func (ix *index) homePosts(userAddr string, start, end uint64, excludeEditorial 
 	ix.mu.RLock()
 	defer ix.mu.RUnlock()
 
-	var all []UserAndPostID
+	var own, editorial []UserAndPostID
 	if userPosts, ok := ix.userPosts[userAddr]; ok {
-		all = userPosts.homePosts
+		own = userPosts.homePosts
 	}
 	if !excludeEditorial && ix.editorial != "" {
-		if editorial, ok := ix.userPosts[ix.editorial]; ok {
-			all = mergeByID(all, editorial.threads)
+		if ed, ok := ix.userPosts[ix.editorial]; ok {
+			editorial = ed.threads
 		}
 	}
-	var visible []UserAndPostID
-	for _, p := range all {
+
+	// Walk both lists merged by post ID (each post once), counting the visible posts and copying those in range. A
+	// count-only call (start == end) allocates nothing: the app makes one each time the feed shows.
+	var out []UserAndPostID
+	n := uint64(0)
+	i, j := 0, 0
+	walked, last := false, uint64(0)
+	for i < len(own) || j < len(editorial) {
+		var p UserAndPostID
+		if j >= len(editorial) || (i < len(own) && own[i].PostID <= editorial[j].PostID) {
+			p = own[i]
+			i++
+		} else {
+			p = editorial[j]
+			j++
+		}
+		if walked && p.PostID == last {
+			continue // in both lists: the user follows the editorial account, or is it
+		}
+		walked, last = true, p.PostID
 		// As the realm's own feed, leave out the posts of an account the user blocks.
-		if ix.visible(p) && !ix.isBlocked(userAddr, p.UserPostAddr) {
-			visible = append(visible, p)
+		if !ix.visible(p) || ix.isBlocked(userAddr, p.UserPostAddr) {
+			continue
 		}
+		if n >= start && n < end {
+			out = append(out, p)
+		}
+		n++
 	}
-	n := uint64(len(visible))
-	if end > n {
-		end = n
-	}
-	if start >= end {
-		return int(n), nil
-	}
-	return int(n), visible[start:end]
+	return int(n), out
 }
 
 // mergeByID merges a and b, both sorted by post ID, into a new slice sorted by post ID which holds each post ID once.

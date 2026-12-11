@@ -51,7 +51,7 @@ func (ix *index) applyModeration(c call) (handled bool, err error) {
 		if err != nil {
 			return true, fmt.Errorf("%s: postid: %w", c.Func, err)
 		}
-		key := contentKey(c.Args[0], threadID, postID)
+		key := contentKey{c.Args[0], threadID, postID}
 		if c.Func == "HidePost" {
 			ix.hiddenContent[key] = true
 		} else {
@@ -92,16 +92,17 @@ func (ix *index) applyModeration(c call) (handled bool, err error) {
 	return false, nil
 }
 
-// contentKey is the realm's moderation id of a post: "<userPostsAddr>/<threadID>/<postID>", a
-// thread's postID being its threadID.
-func contentKey(userPostsAddr string, threadID, postID uint64) string {
-	return userPostsAddr + "/" + strconv.FormatUint(threadID, 10) + "/" + strconv.FormatUint(postID, 10)
+// contentKey is the realm's moderation id of a post ("<userPostsAddr>/<threadID>/<postID>", a
+// thread's postID being its threadID), as a map key which a lookup builds without allocating.
+type contentKey struct {
+	userPostsAddr    string
+	threadID, postID uint64
 }
 
 // visible reports whether the home post p is neither hidden nor from a hidden account. The caller
 // holds the lock.
 func (ix *index) visible(p UserAndPostID) bool {
-	return !ix.hiddenAccounts[p.UserPostAddr] && !ix.hiddenContent[contentKey(p.UserPostAddr, p.PostID, p.PostID)]
+	return !ix.hiddenAccounts[p.UserPostAddr] && !ix.hiddenContent[contentKey{p.UserPostAddr, p.PostID, p.PostID}]
 }
 
 // isBlocked reports whether blocker blocks who. The caller holds the lock.

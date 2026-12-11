@@ -347,3 +347,35 @@ func TestNoEditorialNoMix(t *testing.T) {
 		t.Errorf("alice's home posts = %v, want none", got)
 	}
 }
+
+func TestEditorialMixRange(t *testing.T) {
+	ix := newIndex(testRealm)
+	ix.editorial = carol
+	for i := 1; i <= 6; i++ {
+		caller := alice
+		if i%2 == 0 {
+			caller = carol
+		}
+		mustApply(t, ix, call{Func: "PostMessage", Caller: caller, Data: postID(strconv.Itoa(i))})
+	}
+	mustApply(t, ix, call{Func: "HidePost", Caller: bob, Args: []string{carol, "4", "4", "spam", ""}, Data: "\n\n"})
+	n, posts := ix.homePosts(alice, 1, 3, false)
+	if n != 5 || len(posts) != 2 || posts[0].PostID != 2 || posts[1].PostID != 3 {
+		t.Errorf("homePosts(alice, 1, 3) = %d, %+v, want 5 and posts 2, 3", n, posts)
+	}
+}
+
+func TestCountOnlyHomePostsDoesNotAllocate(t *testing.T) {
+	ix := newIndex(testRealm)
+	ix.editorial = carol
+	for i := 1; i <= 2000; i++ {
+		caller := alice
+		if i%2 == 0 {
+			caller = carol
+		}
+		mustApply(t, ix, call{Func: "PostMessage", Caller: caller, Data: postID(strconv.Itoa(i))})
+	}
+	if allocs := testing.AllocsPerRun(10, func() { ix.homePosts(alice, 0, 0, false) }); allocs != 0 {
+		t.Errorf("homePosts(alice, 0, 0) allocates %v times, want 0", allocs)
+	}
+}
