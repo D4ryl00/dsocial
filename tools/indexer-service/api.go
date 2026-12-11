@@ -17,7 +17,7 @@ func (s *indexerService) GetHomePosts(ctx context.Context, req *connect.Request[
 		return nil, connect.NewError(connect.CodeUnavailable, errors.New("the indexer is starting, try again later"))
 	}
 
-	nPosts, homePosts := ix.homePosts(req.Msg.UserPostAddr, req.Msg.StartIndex, req.Msg.EndIndex)
+	nPosts, homePosts := ix.homePosts(req.Msg.UserPostAddr, req.Msg.StartIndex, req.Msg.EndIndex, req.Msg.ExcludeDsocialPosts)
 	data := make([]*api_gen.UserAndPostID, len(homePosts))
 	for i, p := range homePosts {
 		data[i] = &api_gen.UserAndPostID{UserPostAddr: p.UserPostAddr, PostID: p.PostID}

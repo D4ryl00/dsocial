@@ -98,12 +98,14 @@ func (ErrCode) EnumDescriptor() ([]byte, []int) {
 }
 
 type GetHomePostsRequest struct {
-	state         protoimpl.MessageState `protogen:"open.v1"`
-	UserPostAddr  string                 `protobuf:"bytes,1,opt,name=userPostAddr,proto3" json:"userPostAddr,omitempty"`
-	StartIndex    uint64                 `protobuf:"varint,2,opt,name=startIndex,proto3" json:"startIndex,omitempty"`
-	EndIndex      uint64                 `protobuf:"varint,3,opt,name=endIndex,proto3" json:"endIndex,omitempty"`
-	unknownFields protoimpl.UnknownFields
-	sizeCache     protoimpl.SizeCache
+	state        protoimpl.MessageState `protogen:"open.v1"`
+	UserPostAddr string                 `protobuf:"bytes,1,opt,name=userPostAddr,proto3" json:"userPostAddr,omitempty"`
+	StartIndex   uint64                 `protobuf:"varint,2,opt,name=startIndex,proto3" json:"startIndex,omitempty"`
+	EndIndex     uint64                 `protobuf:"varint,3,opt,name=endIndex,proto3" json:"endIndex,omitempty"`
+	// Leave out the posts of the editorial account which every home feed shows, unless the user follows it.
+	ExcludeDsocialPosts bool `protobuf:"varint,4,opt,name=excludeDsocialPosts,proto3" json:"excludeDsocialPosts,omitempty"`
+	unknownFields       protoimpl.UnknownFields
+	sizeCache           protoimpl.SizeCache
 }
 
 func (x *GetHomePostsRequest) Reset() {
@@ -155,6 +157,13 @@ func (x *GetHomePostsRequest) GetEndIndex() uint64 {
 		return x.EndIndex
 	}
 	return 0
+}
+
+func (x *GetHomePostsRequest) GetExcludeDsocialPosts() bool {
+	if x != nil {
+		return x.ExcludeDsocialPosts
+	}
+	return false
 }
 
 type UserAndPostID struct {
@@ -780,13 +789,14 @@ var File_indexerservice_proto protoreflect.FileDescriptor
 
 const file_indexerservice_proto_rawDesc = "" +
 	"\n" +
-	"\x14indexerservice.proto\x12\"land.gno.dsocial.indexerservice.v1\"u\n" +
+	"\x14indexerservice.proto\x12\"land.gno.dsocial.indexerservice.v1\"\xa7\x01\n" +
 	"\x13GetHomePostsRequest\x12\"\n" +
 	"\fuserPostAddr\x18\x01 \x01(\tR\fuserPostAddr\x12\x1e\n" +
 	"\n" +
 	"startIndex\x18\x02 \x01(\x04R\n" +
 	"startIndex\x12\x1a\n" +
-	"\bendIndex\x18\x03 \x01(\x04R\bendIndex\"K\n" +
+	"\bendIndex\x18\x03 \x01(\x04R\bendIndex\x120\n" +
+	"\x13excludeDsocialPosts\x18\x04 \x01(\bR\x13excludeDsocialPosts\"K\n" +
 	"\rUserAndPostID\x12\"\n" +
 	"\fuserPostAddr\x18\x01 \x01(\tR\fuserPostAddr\x12\x16\n" +
 	"\x06postID\x18\x02 \x01(\x04R\x06postID\"\x7f\n" +

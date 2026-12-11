@@ -138,6 +138,7 @@ func (s *indexerService) sync(ctx context.Context) error {
 			// Replies which came while we were reconnecting are new to the subscribers.
 			previouslySeen := s.lastSeen
 			ix = newIndex(s.realm)
+			ix.editorial = s.editorial
 			var fresh []effect
 			for _, tx := range txs {
 				pos := txPosition{tx.Block_height, tx.Index}

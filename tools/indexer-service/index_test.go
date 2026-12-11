@@ -17,7 +17,18 @@ func postID(id string) string { return "(" + id + " " + testRealm + ".PostID)\n\
 
 func homeIDs(t *testing.T, ix *index, addr string) []uint64 {
 	t.Helper()
-	n, posts := ix.homePosts(addr, 0, 100)
+	return homeIDsOf(t, ix, addr, false)
+}
+
+// homeIDsExcluding is homeIDs without the editorial account's posts (excludeDsocialPosts).
+func homeIDsExcluding(t *testing.T, ix *index, addr string) []uint64 {
+	t.Helper()
+	return homeIDsOf(t, ix, addr, true)
+}
+
+func homeIDsOf(t *testing.T, ix *index, addr string, excludeEditorial bool) []uint64 {
+	t.Helper()
+	n, posts := ix.homePosts(addr, 0, 100, excludeEditorial)
 	if n != len(posts) {
 		t.Fatalf("homePosts(%s): n = %d but %d posts", addr, n, len(posts))
 	}
@@ -157,11 +168,11 @@ func TestHomePostsRange(t *testing.T) {
 	for _, id := range []string{"1", "2", "3"} {
 		mustApply(t, ix, call{Func: "PostMessage", Caller: bob, Data: postID(id)})
 	}
-	n, posts := ix.homePosts(bob, 1, 10)
+	n, posts := ix.homePosts(bob, 1, 10, false)
 	if n != 3 || len(posts) != 2 || posts[0].PostID != 2 || posts[1].PostID != 3 {
 		t.Errorf("homePosts(bob, 1, 10) = %d, %+v", n, posts)
 	}
-	n, posts = ix.homePosts(carol, 0, 10)
+	n, posts = ix.homePosts(carol, 0, 10, false)
 	if n != 0 || len(posts) != 0 {
 		t.Errorf("homePosts(carol) = %d, %+v, want nothing", n, posts)
 	}
@@ -237,7 +248,7 @@ func TestConcurrentReadsAndWrites(t *testing.T) {
 	go func() {
 		defer wg.Done()
 		for i := 0; i < 500; i++ {
-			ix.homePosts(alice, 0, 1000)
+			ix.homePosts(alice, 0, 1000, false)
 		}
 	}()
 	wg.Wait()
@@ -265,5 +276,74 @@ func TestRealmUnderAnotherNamespace(t *testing.T) {
 	// A PostID of another realm is not ours.
 	if _, err := ix.apply(call{Func: "PostMessage", Caller: bob, Data: postID("2")}); err == nil {
 		t.Error("accepted a PostID of gno.land/r/berty/social")
+	}
+}
+
+func TestEditorialPostsMixInByID(t *testing.T) {
+	ix := newIndex(testRealm)
+	ix.editorial = carol
+	mustApply(t, ix, call{Func: "PostMessage", Caller: carol, Data: postID("1")})
+	mustApply(t, ix, call{Func: "PostMessage", Caller: alice, Data: postID("2")})
+	mustApply(t, ix, call{Func: "PostReply", Caller: carol, Args: []string{alice, "2", "2", "hi"}, Data: postID("3")})
+	mustApply(t, ix, call{Func: "Follow", Caller: carol, Args: []string{bob}, Data: postID("0")}) // bob unknown: nothing to follow
+	mustApply(t, ix, call{Func: "PostMessage", Caller: bob, Data: postID("4")})
+	mustApply(t, ix, call{Func: "Follow", Caller: carol, Args: []string{bob}, Data: postID("4")})
+	mustApply(t, ix, call{Func: "PostMessage", Caller: bob, Data: postID("5")})
+	mustApply(t, ix, call{Func: "RepostThread", Caller: carol, Args: []string{alice, "2", ""}, Data: postID("6")})
+	// Carol's posts and reposts, not her reply (3) nor the posts of Bob whom she follows (4, 5).
+	if got := homeIDs(t, ix, alice); !equalIDs(got, []uint64{1, 2, 6}) {
+		t.Errorf("alice's home posts = %v, want [1 2 6]", got)
+	}
+	// An account the indexer never saw, and the guest (""), get the editorial posts alone.
+	for _, addr := range []string{"g1nobody", ""} {
+		if got := homeIDs(t, ix, addr); !equalIDs(got, []uint64{1, 6}) {
+			t.Errorf("%q's home posts = %v, want [1 6]", addr, got)
+		}
+	}
+	if got := homeIDsExcluding(t, ix, alice); !equalIDs(got, []uint64{2}) {
+		t.Errorf("alice's home posts excluding the editorial ones = %v, want [2]", got)
+	}
+}
+
+func TestEditorialPostsAreNotDuplicated(t *testing.T) {
+	ix := newIndex(testRealm)
+	ix.editorial = carol
+	mustApply(t, ix, call{Func: "PostMessage", Caller: carol, Data: postID("1")})
+	mustApply(t, ix, call{Func: "Follow", Caller: alice, Args: []string{carol}, Data: postID("1")})
+	mustApply(t, ix, call{Func: "PostMessage", Caller: carol, Data: postID("2")})
+	if got := homeIDs(t, ix, alice); !equalIDs(got, []uint64{1, 2}) {
+		t.Errorf("alice's home posts = %v, want [1 2]", got)
+	}
+	if got := homeIDs(t, ix, carol); !equalIDs(got, []uint64{1, 2}) {
+		t.Errorf("carol's home posts = %v, want [1 2]", got)
+	}
+}
+
+func TestExcludeKeepsAnExplicitFollow(t *testing.T) {
+	ix := newIndex(testRealm)
+	ix.editorial = carol
+	mustApply(t, ix, call{Func: "PostMessage", Caller: carol, Data: postID("1")})
+	mustApply(t, ix, call{Func: "Follow", Caller: alice, Args: []string{carol}, Data: postID("1")})
+	if got := homeIDsExcluding(t, ix, alice); !equalIDs(got, []uint64{1}) {
+		t.Errorf("alice's home posts excluding the editorial ones = %v, want [1]", got)
+	}
+}
+
+func TestBlockedEditorialPostsAreHidden(t *testing.T) {
+	ix := newIndex(testRealm)
+	ix.editorial = carol
+	mustApply(t, ix, call{Func: "PostMessage", Caller: carol, Data: postID("1")})
+	mustApply(t, ix, call{Func: "PostMessage", Caller: alice, Data: postID("2")})
+	mustApply(t, ix, call{Func: "Block", Caller: alice, Args: []string{carol}, Data: "\n\n"})
+	if got := homeIDs(t, ix, alice); !equalIDs(got, []uint64{2}) {
+		t.Errorf("alice's home posts = %v, want [2]", got)
+	}
+}
+
+func TestNoEditorialNoMix(t *testing.T) {
+	ix := newIndex(testRealm) // editorial ""
+	mustApply(t, ix, call{Func: "PostMessage", Caller: carol, Data: postID("1")})
+	if got := homeIDs(t, ix, alice); len(got) != 0 {
+		t.Errorf("alice's home posts = %v, want none", got)
 	}
 }

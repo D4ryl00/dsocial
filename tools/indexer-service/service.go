@@ -22,6 +22,8 @@ type indexerService struct {
 	remoteAddr string
 	listen     string
 	realm      string
+	// The editorial account whose posts every home feed shows ("" for none).
+	editorial string
 
 	listener net.Listener
 	server   *http.Server
@@ -55,6 +57,7 @@ func NewIndexerService(opts ...ServiceOption) (IndexerService, error) {
 		remoteAddr:    cfg.RemoteAddr,
 		listen:        cfg.Listen,
 		realm:         cfg.Realm,
+		editorial:     cfg.Editorial,
 		graphQLClient: graphql.NewClient(cfg.RemoteAddr, &http.Client{Timeout: time.Minute}),
 		replies:       newHub[*postReply](cfg.Logger, "StreamPostReply"),
 		reports:       newHub[*report](cfg.Logger, "StreamReport"),

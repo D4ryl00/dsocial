@@ -28,6 +28,13 @@ export declare type GetHomePostsRequest = Message<"land.gno.dsocial.indexerservi
    * @generated from field: uint64 endIndex = 3;
    */
   endIndex: bigint;
+
+  /**
+   * Leave out the posts of the editorial account which every home feed shows, unless the user follows it.
+   *
+   * @generated from field: bool excludeDsocialPosts = 4;
+   */
+  excludeDsocialPosts: boolean;
 };
 
 /**

@@ -24,6 +24,8 @@ message GetHomePostsRequest {
   string userPostAddr = 1 [json_name = "userPostAddr"];
   uint64 startIndex = 2 [json_name = "startIndex"];
   uint64 endIndex = 3 [json_name = "endIndex"];
+  // Leave out the posts of the editorial account which every home feed shows, unless the user follows it.
+  bool excludeDsocialPosts = 4 [json_name = "excludeDsocialPosts"];
 }
 
 message UserAndPostID {

@@ -55,6 +55,8 @@ type effect struct {
 type index struct {
 	// The end of a PostID result, e.g. " gno.land/r/nym-berty000/social.PostID)".
 	postIDSuffix string
+	// The editorial account whose posts and reposts every home feed shows, as if the reader followed it. "" for none.
+	editorial string
 
 	mu        sync.RWMutex
 	userPosts map[string]*UserPosts      // user's address -> *UserPosts
@@ -194,17 +196,24 @@ func (ix *index) apply(c call) (effect, error) {
 }
 
 // homePosts returns the number of visible home posts of userAddr and a copy of those in [start,
-// end). Hidden posts, the posts of hidden accounts and of accounts userAddr blocks are left out.
-func (ix *index) homePosts(userAddr string, start, end uint64) (int, []UserAndPostID) {
+// end). The editorial account's posts are mixed in by post ID, unless excludeEditorial (they still show if userAddr
+// follows it); an account the indexer never saw, as the guest (""), gets them alone. Hidden posts, the posts of hidden
+// accounts and of accounts userAddr blocks are left out.
+func (ix *index) homePosts(userAddr string, start, end uint64, excludeEditorial bool) (int, []UserAndPostID) {
 	ix.mu.RLock()
 	defer ix.mu.RUnlock()
 
-	userPosts, ok := ix.userPosts[userAddr]
-	if !ok {
-		return 0, nil
+	var all []UserAndPostID
+	if userPosts, ok := ix.userPosts[userAddr]; ok {
+		all = userPosts.homePosts
+	}
+	if !excludeEditorial && ix.editorial != "" {
+		if editorial, ok := ix.userPosts[ix.editorial]; ok {
+			all = mergeByID(all, editorial.threads)
+		}
 	}
 	var visible []UserAndPostID
-	for _, p := range userPosts.homePosts {
+	for _, p := range all {
 		// As the realm's own feed, leave out the posts of an account the user blocks.
 		if ix.visible(p) && !ix.isBlocked(userAddr, p.UserPostAddr) {
 			visible = append(visible, p)

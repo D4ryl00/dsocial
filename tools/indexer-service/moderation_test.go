@@ -104,7 +104,7 @@ func TestHiddenThreadLeavesAndComesBack(t *testing.T) {
 			t.Errorf("%s's home posts = %v, want [2 4]", addr, got)
 		}
 	}
-	if n, posts := ix.homePosts(alice, 1, 2); n != 2 || len(posts) != 1 || posts[0].PostID != 4 {
+	if n, posts := ix.homePosts(alice, 1, 2, false); n != 2 || len(posts) != 1 || posts[0].PostID != 4 {
 		t.Errorf("homePosts(alice, 1, 2) = %d, %+v, want 2 and post 4", n, posts)
 	}
 
