@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { newerRange, newestRange, olderRange, postKey, withoutDuplicates } from "../feed-pages.ts";
+import { newerRange, newestRange, olderRange, overlaps, postKey, withoutDuplicates } from "../feed-pages.ts";
 
 // Indexes count from the oldest post (0): the newest are at the top of the range.
 
@@ -36,4 +36,13 @@ test("postKey: ids are per user, so the owner is part of the key", () => {
 test("withoutDuplicates keeps the first of each post", () => {
   const list = [post("g1bob", "5", "new"), post("g1carol", "5"), post("g1bob", "5", "old")];
   assert.deepEqual(withoutDuplicates(list), [post("g1bob", "5", "new"), post("g1carol", "5")]);
+});
+
+test("newer page overlapping the loaded posts means the feed moved", () => {
+  const a = { user_posts_addr: "g1a", id: "1" };
+  const b = { user_posts_addr: "g1b", id: "1" };
+  const c = { user_posts_addr: "g1a", id: "2" };
+  assert.equal(overlaps([c], [a, b]), false);
+  assert.equal(overlaps([b, c], [a, b]), true);
+  assert.equal(overlaps([], [a]), false);
 });

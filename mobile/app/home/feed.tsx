@@ -126,7 +126,8 @@ export default function Page() {
         <FeedView
           onPress={onPress}
           onGnod={onGnod}
-          bech32={account.bech32}
+          // A guest reads the editorial account's posts alone (the indexer's feed of "").
+          bech32={guest ? "" : account.bech32}
           type="userFeed"
           listRef={listRef}
           controllerRef={feedController}

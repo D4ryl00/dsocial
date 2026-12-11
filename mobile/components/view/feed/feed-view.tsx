@@ -6,7 +6,7 @@ import Alert from "@gno/components/alert";
 import { reportFeedback, selectViewer, useAppDispatch, useAppSelector } from "@gno/redux";
 import { isVisibleTo } from "@gno/moderation/filter";
 import { describeCaught } from "@gno/utils/describe-error";
-import { newerRange, newestRange, olderRange, postKey, withoutDuplicates, type Range } from "@gno/utils/feed-pages";
+import { newerRange, newestRange, olderRange, overlaps, postKey, withoutDuplicates, type Range } from "@gno/utils/feed-pages";
 import { Post } from "@gno/types";
 import { theme } from "@gno/styles/theme";
 import EmptyFeedList from "@gno/components/feed/empty-feed-list";
@@ -28,6 +28,8 @@ type Props = {
   // The hashtag (without the '#'), for type "hashtagPosts".
   hashtag?: string;
   type: "userPosts" | "userFeed" | "hashtagPosts";
+  // For type "userFeed": leave out the editorial account's posts (the "Posts from dSocial" switch).
+  excludeDsocialPosts?: boolean;
   // To scroll the list from outside (e.g. tapping the feed's logo scrolls to the top).
   listRef?: RefObject<FlatList<Post> | null>;
   controllerRef?: RefObject<FeedController | null>;
@@ -41,7 +43,16 @@ const MAX_HIDDEN_PAGES = 5;
  * A feed, newest first, loaded a page at a time as it scrolls. Coming back to the screen adds the posts made since, on
  * top, without moving what is being read; pulling down starts over from the newest.
  */
-export default function FeedView({ onPress, onGnod, bech32 = "", hashtag = "", type, listRef, controllerRef }: Props) {
+export default function FeedView({
+  onPress,
+  onGnod,
+  bech32 = "",
+  hashtag = "",
+  type,
+  excludeDsocialPosts = false,
+  listRef,
+  controllerRef,
+}: Props) {
   const feed = useFeed();
   // In demo mode, the cards the guide points at.
   const world = useDemo((s) => s.world);
@@ -61,18 +72,18 @@ export default function FeedView({ onPress, onGnod, bech32 = "", hashtag = "", t
 
   // The loaded range [bottom, top) of the feed's indexes, and its posts. Refs: the callbacks below outlive renders.
   const loaded = useRef<{ feed: string; top: number; bottom: number; posts: Post[] } | undefined>(undefined);
-  const feedId = `${type}:${bech32}:${hashtag}`;
+  const feedId = `${type}:${bech32}:${hashtag}:${excludeDsocialPosts}`;
   // One operation at a time: each one reads what the previous one left.
   const queue = useRef<Promise<void>>(Promise.resolve());
 
   const fetchRange = async ({ start, end }: Range) => {
     if (type === "hashtagPosts") return feed.fetchHashtagPosts(hashtag, start, end);
     if (type === "userPosts") return feed.fetchThreadPosts(bech32, start, end);
-    return feed.fetchFeed(bech32, start, end);
+    return feed.fetchFeed(bech32, start, end, excludeDsocialPosts);
   };
 
   const count = async (): Promise<number> => {
-    if (type === "userFeed") return feed.fetchCount(bech32);
+    if (type === "userFeed") return feed.fetchCount(bech32, excludeDsocialPosts);
     return (await fetchRange({ start: 0, end: 0 })).n_posts;
   };
 
@@ -113,6 +124,8 @@ export default function FeedView({ onPress, onGnod, bech32 = "", hashtag = "", t
     if (next.kind === "none") return;
     if (next.kind === "reset") return loadNewest();
     const page = await fetchRange(next);
+    // Posts inserted below the newest (a Follow) moved the indexes: start over.
+    if (overlaps(page.data, current.posts)) return loadNewest();
     show({ ...current, top: next.end, posts: [...page.data, ...current.posts] });
   };
 

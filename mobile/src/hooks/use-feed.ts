@@ -52,8 +52,9 @@ export const useFeed = () => {
     return await enrichData(result, undefined, "keep");
   }
 
-  async function fetchFeed(address: string, startIndex: number, endIndex: number): Promise<ThreadPosts> {
-    const [nHomePosts, addrAndIDs] = await indexer.getHomePosts(address, BigInt(startIndex), BigInt(endIndex));
+  // The home feed of address ("" for a guest: the editorial account's posts alone).
+  async function fetchFeed(address: string, startIndex: number, endIndex: number, excludeDsocialPosts = false): Promise<ThreadPosts> {
+    const [nHomePosts, addrAndIDs] = await indexer.getHomePosts(address, BigInt(startIndex), BigInt(endIndex), excludeDsocialPosts);
     const result = await gnonative.qEval(getActiveNetwork().realm, `GetJsonTopPostsByID(${addrAndIDs})`);
     return await enrichData(result, nHomePosts);
   }
@@ -146,9 +147,9 @@ export const useFeed = () => {
     return jsonResult[0];
   }
 
-  async function fetchCount(address: string) {
+  async function fetchCount(address: string, excludeDsocialPosts = false) {
     // Use a range of 0,0 to just get nHomePosts.
-    const [nHomePosts, _] = await indexer.getHomePosts(address, BigInt(0), BigInt(0));
+    const [nHomePosts, _] = await indexer.getHomePosts(address, BigInt(0), BigInt(0), excludeDsocialPosts);
     return nHomePosts;
   }
 

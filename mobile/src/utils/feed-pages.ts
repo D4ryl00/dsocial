@@ -37,3 +37,12 @@ export const withoutDuplicates = <T extends { user_posts_addr: string; id: strin
     return true;
   });
 };
+
+/**
+ * Whether a page fetched as newer holds a post already loaded: posts were inserted below the newest (a Follow brings
+ * the followed account's latest posts at their place in time), so the indexes moved and the feed must start over.
+ */
+export const overlaps = <T extends { user_posts_addr: string; id: string }>(page: T[], loaded: T[]): boolean => {
+  const keys = new Set(loaded.map(postKey));
+  return page.some((p) => keys.has(postKey(p)));
+};
