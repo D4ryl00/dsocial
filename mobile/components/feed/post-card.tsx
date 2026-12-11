@@ -10,6 +10,7 @@ import RepliesLabel from "./replies-label";
 import TimeStampLabel from "./timestamp-label";
 import RepostButton from "./repost-button";
 import RepostLabel from "./repost-label";
+import DsocialLabel from "./dsocial-label";
 import GnodLabel from "./gnod-label";
 import PostContentLabel from "./post-content-label";
 import { HiddenPost } from "@gno/components/moderation/hidden-post";
@@ -48,11 +49,21 @@ type PostCardProps = {
   onPress?: (post: Post) => void;
   onGnod?: (post: Post) => void;
   showActions?: boolean;
+  /** A post of the editorial account in the home feed: "From dSocial" in place of the repost label. */
+  fromDsocial?: boolean;
   /** Demo mode's guide targets in this card (see guidePostTargets). */
   guide?: { card?: string; gnod?: string; replies?: string; name?: string };
 };
 
-export function PostCard({ post, variant = "feed", onPress = noop, onGnod = noop, showActions = true, guide }: PostCardProps) {
+export function PostCard({
+  post,
+  variant = "feed",
+  onPress = noop,
+  onGnod = noop,
+  showActions = true,
+  fromDsocial = false,
+  guide,
+}: PostCardProps) {
   const { openAccount, openHashtag, openRepost } = usePostNavigation();
   const reply = variant === "reply";
   // The quoted post is hidden: nothing to repost or gnod.
@@ -76,7 +87,7 @@ export function PostCard({ post, variant = "feed", onPress = noop, onGnod = noop
 
   const card = (
     <Pressable onPress={() => onPress(post)} style={({ pressed }) => [styles.card, pressed && styles.pressed]}>
-      <RepostLabel post={post} />
+      {fromDsocial ? <DsocialLabel /> : <RepostLabel post={post} />}
       <View style={styles.body}>
         <Pressable onPress={() => openAccount(post.user.name)} accessibilityRole="button" accessibilityLabel={`${post.user.name}'s profile`}>
           <UserAvatar name={post.user.name} uri={post.user.avatar} size={avatarSize} />

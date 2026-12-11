@@ -13,6 +13,7 @@ import EmptyFeedList from "@gno/components/feed/empty-feed-list";
 import { PostCard } from "@gno/components/feed/post-card";
 import { useDemo } from "@gno/demo/use-demo";
 import { guidePostTargets } from "@gno/demo/guide/targets";
+import { GUEST_FEED_ADDRESS } from "@gno/constants/guest-feed";
 
 /** What a screen can ask of its feed. */
 export type FeedController = {
@@ -260,7 +261,13 @@ export default function FeedView({
       keyExtractor={postKey}
       contentContainerStyle={styles.flatListContent}
       renderItem={({ item }) => (
-        <PostCard post={item} onPress={onPress} onGnod={onGnod} guide={world ? guidePostTargets(item, world) : undefined} />
+        <PostCard
+          post={item}
+          onPress={onPress}
+          onGnod={onGnod}
+          fromDsocial={type === "userFeed" && item.creator === GUEST_FEED_ADDRESS}
+          guide={world ? guidePostTargets(item, world) : undefined}
+        />
       )}
       onEndReached={onEndReached}
       onEndReachedThreshold={0.1}
